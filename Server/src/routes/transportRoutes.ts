@@ -1,0 +1,96 @@
+import { Router } from "express";
+import { PERMISSIONS, ROLES } from "../constants/access";
+import * as transportController from "../controllers/transportController";
+import { requireAuth, requirePermission, requireRole } from "../middlewares/auth";
+import { validate } from "../middlewares/validate";
+import { objectIdSchema } from "../validators/common";
+import {
+  createTransportRequestSchema,
+  employeeInformedSchema,
+  endTripSchema,
+  generateOtpSchema,
+  listQuerySchema,
+  officeIpsSchema,
+  reviewTransportRequestSchema,
+  startTripSchema,
+  verifyOtpSchema,
+} from "../validators/transportSchemas";
+
+export const transportRoutes = Router();
+
+transportRoutes.use(requireAuth);
+
+transportRoutes.post("/driver/trips/start", requireRole(ROLES.DRIVER), validate({ body: startTripSchema }), transportController.startTrip);
+transportRoutes.post("/driver/trips/end", requireRole(ROLES.DRIVER), validate({ body: endTripSchema }), transportController.endTrip);
+transportRoutes.post("/driver/otp/generate", requireRole(ROLES.DRIVER), validate({ body: generateOtpSchema }), transportController.generateOtp);
+transportRoutes.post("/driver/otp/verify", requireRole(ROLES.DRIVER), validate({ body: verifyOtpSchema }), transportController.verifyOtp);
+transportRoutes.post(
+  "/driver/employee-informed",
+  requireRole(ROLES.DRIVER),
+  validate({ body: employeeInformedSchema }),
+  transportController.employeeCalledInformed,
+);
+
+transportRoutes.get(
+  "/settings",
+  requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
+  requirePermission(PERMISSIONS.MANAGE_OFFICE_IPS),
+  transportController.officeIps,
+);
+transportRoutes.put(
+  "/settings/office-ips",
+  requireRole(ROLES.SUPER_ADMIN),
+  requirePermission(PERMISSIONS.MANAGE_OFFICE_IPS),
+  validate({ body: officeIpsSchema }),
+  transportController.updateOfficeIps,
+);
+
+transportRoutes.post(
+  "/requests",
+  requireRole(ROLES.EMPLOYEE),
+  validate({ body: createTransportRequestSchema }),
+  transportController.createRequest,
+);
+transportRoutes.get(
+  "/requests",
+  requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
+  requirePermission(PERMISSIONS.MANAGE_CAB_REQUESTS),
+  validate({ query: listQuerySchema }),
+  transportController.listRequests,
+);
+transportRoutes.patch(
+  "/requests/:id",
+  requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
+  requirePermission(PERMISSIONS.MANAGE_CAB_REQUESTS),
+  validate({ params: objectIdSchema, body: reviewTransportRequestSchema }),
+  transportController.reviewRequest,
+);
+
+transportRoutes.get(
+  "/daily-records",
+  requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
+  requirePermission(PERMISSIONS.VIEW_DAILY_RECORDS),
+  validate({ query: listQuerySchema }),
+  transportController.listDailyRecords,
+);
+transportRoutes.get(
+  "/audit",
+  requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
+  requirePermission(PERMISSIONS.VIEW_AUDIT_HISTORY),
+  validate({ query: listQuerySchema }),
+  transportController.listAuditLogs,
+);
+transportRoutes.get(
+  "/emails",
+  requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
+  requirePermission(PERMISSIONS.MANAGE_ROSTERS),
+  validate({ query: listQuerySchema }),
+  transportController.listEmailLogs,
+);
+transportRoutes.post(
+  "/emails/:id/retry",
+  requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
+  requirePermission(PERMISSIONS.MANAGE_ROSTERS),
+  validate({ params: objectIdSchema }),
+  transportController.retryEmail,
+);
