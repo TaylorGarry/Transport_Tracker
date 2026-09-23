@@ -1,0 +1,63 @@
+export const ROLES = {
+  SUPER_ADMIN: "SUPER_ADMIN",
+  TRANSPORT_MANAGER: "TRANSPORT_MANAGER",
+  DRIVER: "DRIVER",
+  EMPLOYEE: "EMPLOYEE",
+} as const;
+
+export type Role = (typeof ROLES)[keyof typeof ROLES];
+
+export const PERMISSIONS = {
+  CREATE_DRIVER: "CREATE_DRIVER",
+  EDIT_DRIVER: "EDIT_DRIVER",
+  MANAGE_EMPLOYEES: "MANAGE_EMPLOYEES",
+  MANAGE_CABS: "MANAGE_CABS",
+  ASSIGN_EMPLOYEES: "ASSIGN_EMPLOYEES",
+  ASSIGN_DRIVER: "ASSIGN_DRIVER",
+  ASSIGN_CAB: "ASSIGN_CAB",
+  MANAGE_ROUTES: "MANAGE_ROUTES",
+  MANAGE_ASSIGNMENTS: "MANAGE_ASSIGNMENTS",
+  MANAGE_SHIFTS: "MANAGE_SHIFTS",
+  MANAGE_ROSTERS: "MANAGE_ROSTERS",
+  MANAGE_TRIPS: "MANAGE_TRIPS",
+  MANAGE_CAB_REQUESTS: "MANAGE_CAB_REQUESTS",
+  MANAGE_DISCONTINUATIONS: "MANAGE_DISCONTINUATIONS",
+  MANAGE_NCNS: "MANAGE_NCNS",
+  VIEW_DAILY_RECORDS: "VIEW_DAILY_RECORDS",
+  VIEW_REPORTS: "VIEW_REPORTS",
+  VIEW_DRIVER_INFORMATION: "VIEW_DRIVER_INFORMATION",
+  MANAGE_OFFICE_IPS: "MANAGE_OFFICE_IPS",
+  VIEW_AUDIT_HISTORY: "VIEW_AUDIT_HISTORY",
+} as const;
+
+export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
+
+export const ROLE_LABELS: Record<Role, string> = {
+  SUPER_ADMIN: "Super Admin",
+  TRANSPORT_MANAGER: "Transport Manager",
+  DRIVER: "Driver",
+  EMPLOYEE: "Employee",
+};
+
+export const PERMISSION_LABELS: Record<Permission, string> = {
+  CREATE_DRIVER: "Create drivers",
+  EDIT_DRIVER: "Edit drivers",
+  MANAGE_EMPLOYEES: "Manage employees",
+  MANAGE_CABS: "Manage cabs",
+  ASSIGN_EMPLOYEES: "Assign employees",
+  ASSIGN_DRIVER: "Assign drivers",
+  ASSIGN_CAB: "Assign cabs",
+  MANAGE_ROUTES: "Manage routes",
+  MANAGE_ASSIGNMENTS: "Manage assignments",
+  MANAGE_SHIFTS: "Manage shifts",
+  MANAGE_ROSTERS: "Manage rosters",
+  MANAGE_TRIPS: "Manage trips",
+  MANAGE_CAB_REQUESTS: "Manage cab requests",
+  MANAGE_DISCONTINUATIONS: "Manage discontinuations",
+  MANAGE_NCNS: "Manage NCNS",
+  VIEW_DAILY_RECORDS: "View daily records",
+  VIEW_REPORTS: "View reports",
+  VIEW_DRIVER_INFORMATION: "View driver information",
+  MANAGE_OFFICE_IPS: "Manage office IPs",
+  VIEW_AUDIT_HISTORY: "View audit history",
+};
