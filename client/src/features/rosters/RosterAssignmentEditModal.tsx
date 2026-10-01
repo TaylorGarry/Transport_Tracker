@@ -20,6 +20,10 @@
 //   dropDateTime: z.string().trim().min(1, "Drop date/time is required."),
 //   transportInstructions: z.string().trim().optional(),
 //   status: z.enum(["ASSIGNED", "CANCELLED"]),
+//   // Add these fields for full update support
+//   rosterStatus: z.string().optional(),
+//   shiftStartDateTime: z.string().optional(),
+//   shiftEndDateTime: z.string().optional(),
 // });
 
 // type RosterAssignmentEditValues = z.infer<typeof rosterAssignmentEditSchema>;
@@ -69,6 +73,7 @@
 //       dropDateTime: dateTimeLocalValue(assignment.dropDateTime),
 //       transportInstructions: assignment.transportInstructions ?? "",
 //       status: assignment.status,
+//       rosterStatus: "P",
 //     },
 //   });
 //   const selectedRouteId = form.watch("routeId");
@@ -92,6 +97,7 @@
 //       dropDateTime: dateTimeLocalValue(assignment.dropDateTime),
 //       transportInstructions: assignment.transportInstructions ?? "",
 //       status: assignment.status,
+//       rosterStatus: "P",
 //     });
 //     setServerError(null);
 //   }, [assignment, form]);
@@ -99,7 +105,26 @@
 //   const submit = form.handleSubmit(async (values) => {
 //     setServerError(null);
 //     try {
-//       await onSubmit(values);
+//       // Build the payload with all required fields
+//       const payload: RosterAssignmentPayload = {
+//         rosterId: assignment.rosterId,
+//         rosterDate: values.rosterDate,
+//         employeeId: values.employeeId,
+//         driverId: values.driverId,
+//         cabId: values.cabId,
+//         routeId: values.routeId,
+//         shiftId: values.shiftId,
+//         pickupLocation: values.pickupLocation,
+//         pickupDateTime: values.pickupDateTime,
+//         dropLocation: values.dropLocation,
+//         dropDateTime: values.dropDateTime,
+//         transportInstructions: values.transportInstructions || undefined,
+//         status: values.status,
+//         rosterStatus: values.rosterStatus || "P",
+//         shiftStartDateTime: values.shiftStartDateTime || undefined,
+//         shiftEndDateTime: values.shiftEndDateTime || undefined,
+//       };
+//       await onSubmit(payload);
 //     } catch (error) {
 //       setServerError(error instanceof ApiClientError ? error.message : "Unable to save assignment right now.");
 //     }
@@ -228,6 +253,11 @@
 // };
 
 
+
+
+
+
+
 import { zodResolver } from "@hookform/resolvers/zod";
 import { X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -269,7 +299,19 @@ interface RosterAssignmentEditModalProps {
   onSubmit: (payload: RosterAssignmentPayload) => Promise<void>;
 }
 
-const dateValue = (value: string): string => value.slice(0, 10);
+const dateValue = (value: string): string => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 10);
+
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+};
 
 const dateTimeLocalValue = (value: string): string => {
   const date = new Date(value);
