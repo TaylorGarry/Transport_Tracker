@@ -43,5 +43,13 @@ app.use("/api/roster-assignments", rosterAssignmentRoutes);
 app.use("/api/permissions", permissionRoutes);
 app.use("/api/transport", transportRoutes);
 
+app.get("/health", (_req, res) => {
+  res.json({
+    success: true,
+    message: "Server is healthy.",
+    corsClientUrl: env.clientUrl,
+    nodeEnv: env.nodeEnv,
+  });
+});
 app.use(notFoundHandler);
 app.use(errorHandler);
