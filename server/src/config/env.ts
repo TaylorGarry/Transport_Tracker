@@ -16,7 +16,6 @@ export const env = {
   mongoUri: required("MONGO_URI"),
   jwtSecret: required("JWT_SECRET"),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? "1d",
-  // clientUrl: process.env.CLIENT_URL ?? "http://localhost:5173",
   clientUrl: process.env.CLIENT_URL ?? "https://transport.fdbs.in",
   smtp: {
     host: process.env.SMTP_HOST,
