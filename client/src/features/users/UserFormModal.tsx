@@ -1,3 +1,5 @@
+
+
 // import { zodResolver } from "@hookform/resolvers/zod";
 // import { X } from "lucide-react";
 // import { useEffect } from "react";
@@ -108,41 +110,41 @@
 //   });
 
 //   return (
-//     <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/55 p-4 sm:p-6">
-//       <div className="mx-auto max-w-3xl overflow-hidden rounded-xl bg-white shadow-panel">
-//         <div className="flex items-center justify-between bg-cargo px-5 py-5 text-white sm:px-6">
+//     <div className="fixed inset-0 z-50 overflow-y-auto bg-blue-950/55 p-4 sm:p-6">
+//       <div className="mx-auto max-w-3xl overflow-hidden rounded-xl border border-blue-300 bg-white shadow-panel">
+//         <div className="flex items-center justify-between bg-blue-300 px-5 py-5 text-blue-950 sm:px-6">
 //           <div>
-//             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/70">Administration</p>
+//             <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-800">Administration</p>
 //             <h2 className="mt-1 text-xl font-bold">{isEditing ? "Edit user" : "Create user"}</h2>
 //           </div>
-//           <button className="rounded-md border border-white/40 bg-white/10 p-2 text-white transition hover:bg-white/20" onClick={onClose} aria-label="Close">
+//           <button className="rounded-md border border-blue-700/40 bg-blue-700/10 p-2 text-blue-950 transition hover:bg-blue-700/20" onClick={onClose} aria-label="Close">
 //             <X size={17} />
 //           </button>
 //         </div>
-//         <form className="space-y-5 bg-mist p-5 sm:p-6" onSubmit={(event) => void submit(event)}>
-//           <div className="grid gap-4 rounded-xl border border-cargo/15 bg-white p-4 md:grid-cols-2">
+//         <form className="space-y-5 bg-blue-50 p-5 sm:p-6" onSubmit={(event) => void submit(event)}>
+//           <div className="grid gap-4 rounded-xl border border-blue-300 bg-white p-4 md:grid-cols-2">
 //             <div>
-//               <label className="label">Name</label>
-//               <input className="field mt-2 border-cargo/20 bg-mist focus:border-cargo" {...form.register("name")} />
-//               <p className="mt-1 text-xs text-red-600">{form.formState.errors.name?.message}</p>
+//               <label className="label font-bold">Name</label>
+//               <input className="field mt-2 border-blue-400 bg-blue-50 focus:border-blue-600 text-base font-bold" {...form.register("name")} />
+//               <p className="mt-1 text-xs font-bold text-red-600">{form.formState.errors.name?.message}</p>
 //             </div>
 //             <div>
-//               <label className="label">Email</label>
-//               <input className="field mt-2 border-cargo/20 bg-mist focus:border-cargo" {...form.register("email")} />
-//               <p className="mt-1 text-xs text-red-600">{form.formState.errors.email?.message}</p>
+//               <label className="label font-bold">Email</label>
+//               <input className="field mt-2 border-blue-400 bg-blue-50 focus:border-blue-600 text-base font-bold" {...form.register("email")} />
+//               <p className="mt-1 text-xs font-bold text-red-600">{form.formState.errors.email?.message}</p>
 //             </div>
 //             <div>
-//               <label className="label">Employee ID{role === ROLES.EMPLOYEE ? " *" : ""}</label>
-//               <input className="field mt-2 border-cargo/20 bg-mist focus:border-cargo" {...form.register("employeeId")} />
-//               <p className="mt-1 text-xs text-red-600">{form.formState.errors.employeeId?.message}</p>
+//               <label className="label font-bold">Employee ID{role === ROLES.EMPLOYEE ? " *" : ""}</label>
+//               <input className="field mt-2 border-blue-400 bg-blue-50 focus:border-blue-600 text-base font-bold" {...form.register("employeeId")} />
+//               <p className="mt-1 text-xs font-bold text-red-600">{form.formState.errors.employeeId?.message}</p>
 //             </div>
 //             <div>
-//               <label className="label">Phone</label>
-//               <input className="field mt-2 border-cargo/20 bg-mist focus:border-cargo" {...form.register("phone")} />
+//               <label className="label font-bold">Phone</label>
+//               <input className="field mt-2 border-blue-400 bg-blue-50 focus:border-blue-600 text-base font-bold" {...form.register("phone")} />
 //             </div>
 //             <div>
-//               <label className="label">Role</label>
-//               <select className="field mt-2 border-cargo/20 bg-mist focus:border-cargo" {...form.register("role")}>
+//               <label className="label font-bold">Role</label>
+//               <select className="field mt-2 border-blue-400 bg-blue-50 focus:border-blue-600 text-base font-bold" {...form.register("role")}>
 //                 {Object.entries(ROLE_LABELS).map(([value, label]) => (
 //                   <option key={value} value={value}>
 //                     {label}
@@ -150,31 +152,31 @@
 //                 ))}
 //               </select>
 //             </div>
-//             <label className="mt-8 inline-flex items-center gap-2 text-sm font-medium text-rail">
-//               <input type="checkbox" className="h-4 w-4 accent-cargo" {...form.register("isActive")} />
+//             <label className="mt-8 inline-flex items-center gap-2 text-base font-bold text-rail">
+//               <input type="checkbox" className="h-4 w-4 accent-blue-700" {...form.register("isActive")} />
 //               Active account
 //             </label>
 //             <div>
-//               <label className="label">Password{isEditing ? " (optional)" : ""}</label>
-//               <input className="field mt-2 border-cargo/20 bg-mist focus:border-cargo" type="password" {...form.register("password")} />
-//               <p className="mt-1 text-xs text-red-600">{form.formState.errors.password?.message}</p>
+//               <label className="label font-bold">Password{isEditing ? " (optional)" : ""}</label>
+//               <input className="field mt-2 border-blue-400 bg-blue-50 focus:border-blue-600 text-base font-bold" type="password" {...form.register("password")} />
+//               <p className="mt-1 text-xs font-bold text-red-600">{form.formState.errors.password?.message}</p>
 //             </div>
 //             <div>
-//               <label className="label">Confirm Password{isEditing ? " (optional)" : ""}</label>
-//               <input className="field mt-2 border-cargo/20 bg-mist focus:border-cargo" type="password" {...form.register("confirmPassword")} />
-//               <p className="mt-1 text-xs text-red-600">{form.formState.errors.confirmPassword?.message}</p>
+//               <label className="label font-bold">Confirm Password{isEditing ? " (optional)" : ""}</label>
+//               <input className="field mt-2 border-blue-400 bg-blue-50 focus:border-blue-600 text-base font-bold" type="password" {...form.register("confirmPassword")} />
+//               <p className="mt-1 text-xs font-bold text-red-600">{form.formState.errors.confirmPassword?.message}</p>
 //             </div>
 //           </div>
 
 //           {role === ROLES.TRANSPORT_MANAGER ? (
-//             <div className="rounded-xl border border-cargo/15 bg-white p-4">
-//               <p className="label mb-3">Permissions</p>
+//             <div className="rounded-xl border border-blue-300 bg-white p-4">
+//               <p className="label mb-3 font-bold">Permissions</p>
 //               <div className="grid gap-2 md:grid-cols-2">
 //                 {Object.values(PERMISSIONS).map((permission) => (
-//                   <label key={permission} className="rounded-lg border border-cargo/15 bg-mist p-3 text-sm text-rail transition hover:border-cargo/35">
+//                   <label key={permission} className="rounded-lg border border-blue-300 bg-blue-50 p-3 text-base font-bold text-rail transition hover:border-blue-400">
 //                     <input
 //                       type="checkbox"
-//                       className="mr-2 h-4 w-4 accent-cargo"
+//                       className="mr-2 h-4 w-4 accent-blue-700"
 //                       value={permission}
 //                       {...form.register("permissions")}
 //                     />
@@ -185,11 +187,15 @@
 //             </div>
 //           ) : null}
 
-//           <div className="flex justify-end gap-3 border-t border-cargo/15 pt-5">
-//             <button type="button" className="btn-secondary" onClick={onClose}>
+//           <div className="flex justify-end gap-3 border-t border-blue-300 pt-5">
+//             <button type="button" className="btn-secondary font-bold" onClick={onClose}>
 //               Cancel
 //             </button>
-//             <button className="btn-primary" type="submit" disabled={form.formState.isSubmitting}>
+//             <button
+//               className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-800 disabled:opacity-70"
+//               type="submit"
+//               disabled={form.formState.isSubmitting}
+//             >
 //               {form.formState.isSubmitting ? "Saving..." : "Save user"}
 //             </button>
 //           </div>
@@ -199,11 +205,9 @@
 //   );
 // };
 
-
-
 import { zodResolver } from "@hookform/resolvers/zod";
-import { X } from "lucide-react";
-import { useEffect } from "react";
+import { Eye, EyeOff, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { PERMISSION_LABELS, PERMISSIONS, ROLE_LABELS, ROLES, type Permission } from "../../constants/access";
@@ -250,6 +254,8 @@ interface UserFormModalProps {
 
 export const UserFormModal = ({ user, onClose, onSubmit }: UserFormModalProps) => {
   const isEditing = Boolean(user);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const form = useForm<UserFormValues>({
     resolver: zodResolver(userFormSchema),
     defaultValues: {
@@ -341,7 +347,7 @@ export const UserFormModal = ({ user, onClose, onSubmit }: UserFormModalProps) =
             </div>
             <div>
               <label className="label font-bold">Phone</label>
-              <input className="field mt-2 border-blue-400 bg-blue-50 focus:border-blue-600 text-base font-bold" {...form.register("phone")} />
+                       <input className="field mt-2 border-blue-400 bg-blue-50 focus:border-blue-600 text-base font-bold" {...form.register("phone")} />
             </div>
             <div>
               <label className="label font-bold">Role</label>
@@ -359,12 +365,22 @@ export const UserFormModal = ({ user, onClose, onSubmit }: UserFormModalProps) =
             </label>
             <div>
               <label className="label font-bold">Password{isEditing ? " (optional)" : ""}</label>
-              <input className="field mt-2 border-blue-400 bg-blue-50 focus:border-blue-600 text-base font-bold" type="password" {...form.register("password")} />
+              <div className="relative mt-2">
+                <input className="field border-blue-400 bg-blue-50 pr-10 focus:border-blue-600 text-base font-bold" type={showPassword ? "text" : "password"} {...form.register("password")} />
+                <button type="button" className="absolute inset-y-0 right-2 flex items-center px-1 text-steel hover:text-blue-700" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"}>
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
               <p className="mt-1 text-xs font-bold text-red-600">{form.formState.errors.password?.message}</p>
             </div>
             <div>
               <label className="label font-bold">Confirm Password{isEditing ? " (optional)" : ""}</label>
-              <input className="field mt-2 border-blue-400 bg-blue-50 focus:border-blue-600 text-base font-bold" type="password" {...form.register("confirmPassword")} />
+              <div className="relative mt-2">
+                <input className="field border-blue-400 bg-blue-50 pr-10 focus:border-blue-600 text-base font-bold" type={showConfirmPassword ? "text" : "password"} {...form.register("confirmPassword")} />
+                <button type="button" className="absolute inset-y-0 right-2 flex items-center px-1 text-steel hover:text-blue-700" onClick={() => setShowConfirmPassword((visible) => !visible)} aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}>
+                  {showConfirmPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
               <p className="mt-1 text-xs font-bold text-red-600">{form.formState.errors.confirmPassword?.message}</p>
             </div>
           </div>
@@ -393,7 +409,7 @@ export const UserFormModal = ({ user, onClose, onSubmit }: UserFormModalProps) =
               Cancel
             </button>
             <button
-              className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-800 disabled:opacity-70"
+             className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-800 disabled:opacity-70"
               type="submit"
               disabled={form.formState.isSubmitting}
             >
