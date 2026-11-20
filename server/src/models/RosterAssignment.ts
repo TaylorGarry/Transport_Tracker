@@ -147,11 +147,10 @@ const rosterAssignmentSchema = new Schema<RosterAssignmentAttrs, RosterAssignmen
       index: true,
     },
     employeeId: {
-      type: Schema.Types.ObjectId,
-      ref: "Employee",
-      required: true,
-      index: true,
-    },
+  type: Schema.Types.ObjectId,
+  required: true,
+  index: true,
+},
     driverId: {
       type: Schema.Types.ObjectId,
       ref: "User",

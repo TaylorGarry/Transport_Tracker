@@ -51,6 +51,16 @@ routeRoutes.patch(
   "/:id/status",
   requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
   requirePermission(PERMISSIONS.MANAGE_ROUTES),
-  validate({ params: objectIdSchema, body: updateRouteStatusSchema }),
+  validate({ params: objectIdSchema }),
+  validate({ body: updateRouteStatusSchema }),
   routeController.updateRouteStatus,
+);
+
+// Delete route
+routeRoutes.delete(
+  "/:id",
+  requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
+  requirePermission(PERMISSIONS.MANAGE_ROUTES),
+  validate({ params: objectIdSchema }),
+  routeController.deleteRoute,
 );

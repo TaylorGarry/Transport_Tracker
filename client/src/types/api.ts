@@ -28,18 +28,48 @@ export interface AuthUser {
   updatedAt?: string;
 }
 
-export interface Employee {
+export interface TaskManagerEmployee {
   id: string;
-  employeeId: string;
-  pseudoName: string;
+  _id?: string;
+  empId?: string;
+  employeeId?: string;
+  username?: string;
+  realName?: string;
+  pseudoName?: string;
   name: string;
-  email: string;
+  email?: string;
+  personalEmailId?: string;
+  contactNumber?: string;
   phone?: string;
   department?: string;
   designation?: string;
-  isActive: boolean;
+  officeLocation?: string;
+  transportOffice?: string;
+  pickupLocation?: string;
+  profilePhotoUrl?: string;
+  accountType: string;
+  isActive?: boolean;
+  employmentStatus?: string;
+  shift?: string;
+  shiftStartHour?: number;
+  shiftEndHour?: number;
+  dob?: string;
+  dateOfJoining?: string;
+  permanentAddress?: string;
+  currentAddress?: string;
+  bloodGroup?: string;
+  emergencyContactName?: string;
+  emergencyContactNumber?: string;
+  emergencyContactRelation?: string;
+  employmentType?: string;
+  docsStatus?: string;
+  isCoreTeam?: boolean;
+  isTeamLeader?: boolean;
+  policyDocuments?: string[];
+  policyAgreed?: boolean;
   createdAt?: string;
   updatedAt?: string;
+  [key: string]: unknown;
 }
 
 export interface Cab {
@@ -120,7 +150,7 @@ export interface TransportRequest {
   comment?: string;
   reviewComment?: string;
   rosterDate: string;
-  employeeId: string | Employee;
+  employeeId: string | TaskManagerEmployee;
   assignmentId: string | RosterAssignment;
   reviewedBy?: string | AuthUser;
   reviewedAt?: string;
@@ -175,7 +205,7 @@ export interface RosterAssignment {
   ncnsTimestamp?: string;
   transportInstructions?: string;
   status: "ASSIGNED" | "CANCELLED";
-  employee?: Employee;
+  employee?: TaskManagerEmployee;
   driver?: AuthUser;
   cab?: Cab;
   route?: TransportRoute;
@@ -188,7 +218,7 @@ export interface RosterAssignment {
 export interface TransportTimelineRow {
   id: string;
   rosterDate: string;
-  employee: Pick<Employee, "id" | "employeeId" | "pseudoName" | "name">;
+  employee: Pick<TaskManagerEmployee, "id" | "employeeId" | "empId" | "pseudoName" | "name">;
   driverName: string;
   cabNumber: string;
   startPickupTime?: string;
@@ -211,7 +241,7 @@ export interface TransportTimelineLocation {
 
 export interface DashboardEmployee {
   id: string;
-  employee: Employee;
+  employee: TaskManagerEmployee;
   pickupLocation: string;
   pickupDateTime: string;
   dropLocation: string;
@@ -247,7 +277,7 @@ export interface DashboardEmployee {
 
 export interface EmployeeAssignment {
   id: string;
-  employee: Employee;
+  employee: TaskManagerEmployee;
   route: TransportRoute;
   cab: Cab;
   isActive: boolean;
@@ -280,14 +310,10 @@ export interface PaginatedUsers {
   };
 }
 
-export interface PaginatedEmployees {
-  items: Employee[];
-  pagination: {
-    page: number;
-    limit: number;
-    total: number;
-    pages: number;
-  };
+export interface UserSummary {
+  total: number;
+  active: number;
+  inactive: number;
 }
 
 export interface PaginatedDrivers {
@@ -298,6 +324,12 @@ export interface PaginatedDrivers {
     total: number;
     pages: number;
   };
+}
+
+export interface DriverSummary {
+  total: number;
+  active: number;
+  inactive: number;
 }
 
 export interface PaginatedCabs {
@@ -402,4 +434,22 @@ export interface ManagerSummary {
     shift: Shift;
     employees: DashboardEmployee[];
   }>;
+}
+
+
+export interface PaginatedTaskManagerEmployees {
+  items: TaskManagerEmployee[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    pages: number;
+  };
+}
+
+export interface TaskManagerEmployeeSummary {
+  total: number;
+  active: number;
+  inactive: number;
+  departments: number;
 }

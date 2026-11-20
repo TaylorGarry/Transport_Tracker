@@ -5,6 +5,7 @@ import type { Role } from "../constants/access";
 export interface TokenPayload {
   userId: string;
   role: Role;
+  source?: "legacy" | "taskManager";
 }
 
 export const signAccessToken = (payload: TokenPayload): string => {

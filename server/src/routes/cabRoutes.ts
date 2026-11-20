@@ -54,3 +54,12 @@ cabRoutes.patch(
   validate({ params: objectIdSchema, body: updateCabStatusSchema }),
   cabController.updateCabStatus,
 );
+
+// Delete cab
+cabRoutes.delete(
+  "/:id",
+  requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
+  requirePermission(PERMISSIONS.MANAGE_CABS),
+  validate({ params: objectIdSchema }),
+  cabController.deleteCab,
+);

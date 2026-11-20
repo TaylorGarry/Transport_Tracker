@@ -1,6 +1,5 @@
 import mongoose from "mongoose";
 import { Cab } from "../models/Cab";
-import { Employee } from "../models/Employee";
 import { RosterAssignment } from "../models/RosterAssignment";
 import { Shift } from "../models/Shift";
 import { TransportRoute } from "../models/TransportRoute";
@@ -10,6 +9,7 @@ import { ApiError } from "../utils/apiError";
 import { logAudit } from "./auditService";
 import { rebuildDailyTransportRecordForAssignment } from "./dailyTransportService";
 import { deriveInitialTransportState, normalizeRosterStatus } from "./transportRules";
+import { findTaskManagerEmployeesByIdentifiers } from "./employeeService";
 import type { AuthUser } from "../models/User";
 import type { RosterImportConfirmInput, RosterImportPreviewInput } from "../validators/rosterImportSchemas";
 
@@ -24,15 +24,25 @@ const matchOne = async <T>(items: T[], unmatchedReason: string, ambiguousReason:
   return { item: items[0], issue: null };
 };
 
-const matchEmployee = async (employeeId?: string, pseudoName?: string) => {
+const matchEmployee = (
+  employeeId: string | undefined,
+  pseudoName: string | undefined,
+  employees: Awaited<ReturnType<typeof findTaskManagerEmployeesByIdentifiers>>,
+) => {
   if (employeeId?.trim()) {
-    const employee = await Employee.findOne({ employeeId: exactRegex(employeeId), isActive: true });
-    if (employee) return { employee, issue: null };
+    const identifier = employeeId.trim().toLowerCase();
+    const matches = employees.filter((employee) =>
+      [employee.empId, employee.username].some((value) => value?.trim().toLowerCase() === identifier),
+    );
+    if (matches.length === 1) return { employee: matches[0], issue: null };
+    if (matches.length > 1) return { employee: null, issue: "Employee ID matched multiple employees." };
   }
   if (pseudoName?.trim()) {
-    const matches = await Employee.find({ pseudoName: exactRegex(pseudoName), isActive: true });
-    const result = await matchOne(matches, "Employee could not be uniquely matched.", "Pseudo name matched multiple employees.");
-    return { employee: result.item, issue: result.issue };
+    const identifier = pseudoName.trim().toLowerCase();
+    const matches = employees.filter((employee) => employee.pseudoName?.trim().toLowerCase() === identifier);
+    if (matches.length === 1) return { employee: matches[0], issue: null };
+    if (matches.length > 1) return { employee: null, issue: "Pseudo name matched multiple employees." };
+    return { employee: null, issue: "Employee could not be uniquely matched." };
   }
   return { employee: null, issue: "Employee ID or pseudo name is required." };
 };
@@ -76,6 +86,9 @@ const matchShift = async (shiftCode?: string) => {
 };
 
 export const previewRosterImport = async (input: RosterImportPreviewInput) => {
+  const taskManagerEmployees = await findTaskManagerEmployeesByIdentifiers(
+    input.rows.flatMap((row) => [row.employeeId ?? "", row.pseudoName ?? ""]),
+  );
   const rows = await Promise.all(
     input.rows.map(async (row, index) => {
       const issues: string[] = [];
@@ -84,7 +97,7 @@ export const previewRosterImport = async (input: RosterImportPreviewInput) => {
 
       const [{ employee, issue: employeeIssue }, { driver, issue: driverIssue }, { route, issue: routeIssue }, { cab, issue: cabIssue }, { shift, issue: shiftIssue }] =
         await Promise.all([
-          matchEmployee(row.employeeId, row.pseudoName),
+          Promise.resolve(matchEmployee(row.employeeId, row.pseudoName, taskManagerEmployees)),
           matchDriver(row.driverEmail, row.driverName),
           matchRoute(row.routeCode, row.routeName),
           matchCab(row.cabNumber),
@@ -111,7 +124,7 @@ export const previewRosterImport = async (input: RosterImportPreviewInput) => {
         cab: serializeDoc(cab),
         shift: serializeDoc(shift),
         resolved: {
-          employeeId: employee?._id.toString(),
+          employeeId: employee?.id,
           driverId: driver?._id.toString(),
           routeId: route?._id.toString(),
           cabId: cab?._id.toString(),

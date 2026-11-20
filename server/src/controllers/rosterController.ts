@@ -51,9 +51,11 @@ export const driverDashboard = asyncHandler(async (req: Request, res: Response) 
 });
 
 export const employeeDashboard = asyncHandler(async (req: Request, res: Response) => {
-  const employeeId = req.user?.employeeId ?? "";
+  const employeeIdentifiers = [req.user?.employeeId, req.user?.email].filter(
+    (identifier): identifier is string => Boolean(identifier?.trim()),
+  );
   const rosterDate = req.query.rosterDate ? parseRosterDate(String(req.query.rosterDate)) : undefined;
-  const data = await rosterService.getEmployeeDashboard(employeeId, rosterDate);
+  const data = await rosterService.getEmployeeDashboard(employeeIdentifiers, rosterDate);
   res.json({ success: true, data });
 });
 

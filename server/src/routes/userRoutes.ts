@@ -17,6 +17,12 @@ export const userRoutes = Router();
 userRoutes.use(requireAuth);
 
 userRoutes.get(
+  "/summary",
+  requireRole(ROLES.SUPER_ADMIN),
+  userController.userSummary,
+);
+
+userRoutes.get(
   "/",
   requireRole(ROLES.SUPER_ADMIN),
   validate({ query: listUsersQuerySchema }),

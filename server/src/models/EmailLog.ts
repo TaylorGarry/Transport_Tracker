@@ -18,7 +18,7 @@ export interface EmailLogAttrs {
 
 const emailLogSchema = new Schema<EmailLogAttrs>(
   {
-    employeeId: { type: Schema.Types.ObjectId, ref: "Employee", required: true, index: true },
+    employeeId: { type: Schema.Types.ObjectId, required: true, index: true },
     rosterId: { type: Schema.Types.ObjectId, ref: "WeeklyRoster", required: true, index: true },
     assignmentId: { type: Schema.Types.ObjectId, ref: "RosterAssignment", required: true, index: true },
     recipient: { type: String, required: true, trim: true, lowercase: true, index: true },

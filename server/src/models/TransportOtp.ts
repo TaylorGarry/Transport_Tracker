@@ -24,7 +24,7 @@ const transportOtpSchema = new Schema<TransportOtpAttrs>(
   {
     assignmentId: { type: Schema.Types.ObjectId, ref: "RosterAssignment", required: true, index: true },
     rosterId: { type: Schema.Types.ObjectId, ref: "WeeklyRoster", required: true, index: true },
-    employeeId: { type: Schema.Types.ObjectId, ref: "Employee", required: true, index: true },
+    employeeId: { type: Schema.Types.ObjectId, required: true, index: true },
     driverId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     tripType: { type: String, enum: ["PICKUP", "DROP"], required: true, index: true },
     otpPurpose: { type: String, enum: ["START", "END"], default: "START", index: true },

@@ -1,6 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
 import { ROLES, type Permission, type Role } from "../constants/access";
 import { User } from "../models/User";
+import { getTaskManagerUserModel } from "../models/TaskManagerUser";
+import { PERMISSIONS } from "../constants/access";
 import { ApiError } from "../utils/apiError";
 import { verifyAccessToken } from "../utils/token";
 import "../types/express";
@@ -20,6 +22,27 @@ export const requireAuth = async (req: Request, _res: Response, next: NextFuncti
     }
 
     const payload = verifyAccessToken(token);
+    if (payload.source === "taskManager") {
+      const taskManagerUser = await getTaskManagerUserModel().findById(payload.userId).select("-password -faceAttendance -accountDetails").lean();
+      if (!taskManagerUser || taskManagerUser.isActive === false || taskManagerUser.active === false) {
+        throw new ApiError(taskManagerUser ? 403 : 401, taskManagerUser ? "This account is inactive." : "Authenticated user no longer exists.", taskManagerUser ? "ACCOUNT_INACTIVE" : "UNAUTHORIZED");
+      }
+      req.user = {
+        id: String(taskManagerUser._id),
+        employeeId: typeof taskManagerUser.empId === "string" ? taskManagerUser.empId : undefined,
+        name: taskManagerUser.realName || taskManagerUser.username || taskManagerUser.pseudoName || "TaskManager user",
+        email: taskManagerUser.personalEmailId || taskManagerUser.username || "",
+        phone: taskManagerUser.contactNumber,
+        role: payload.role,
+        permissions: payload.role === ROLES.TRANSPORT_MANAGER ? Object.values(PERMISSIONS) : [],
+        isActive: true,
+        createdAt: taskManagerUser.createdAt,
+        updatedAt: taskManagerUser.updatedAt,
+        source: "taskManager",
+      };
+      next();
+      return;
+    }
     const user = await User.findById(payload.userId);
     if (!user) {
       throw new ApiError(401, "Authenticated user no longer exists.", "UNAUTHORIZED");
@@ -28,7 +51,10 @@ export const requireAuth = async (req: Request, _res: Response, next: NextFuncti
       throw new ApiError(403, "This account is inactive.", "ACCOUNT_INACTIVE");
     }
 
-    req.user = user.toAuthUser();
+    if (user.role !== ROLES.DRIVER) {
+      throw new ApiError(401, "This account must sign in through TaskManager.", "TASK_MANAGER_LOGIN_REQUIRED");
+    }
+    req.user = { ...user.toAuthUser(), source: "legacy" };
     next();
   } catch (error) {
     next(error);

@@ -33,7 +33,7 @@ export interface DailyTransportRecordAttrs {
 const dailyTransportEmployeeSchema = new Schema<DailyTransportEmployeeSnapshot>(
   {
     assignmentId: { type: Schema.Types.ObjectId, ref: "RosterAssignment", required: true },
-    employeeId: { type: Schema.Types.ObjectId, ref: "Employee", required: true },
+    employeeId: { type: Schema.Types.ObjectId, required: true },
     rosterStatus: { type: String, required: true },
     transportStatus: { type: String, required: true },
     pickupStatus: { type: String, required: true },

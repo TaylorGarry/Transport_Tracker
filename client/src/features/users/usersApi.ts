@@ -1,6 +1,6 @@
 import { apiClient } from "../../api/client";
 import type { Permission, Role } from "../../constants/access";
-import type { AuthUser, PaginatedUsers } from "../../types/api";
+import type { AuthUser, PaginatedUsers, UserSummary } from "../../types/api";
 
 export interface ListUsersParams {
   search?: string;
@@ -36,6 +36,9 @@ const toQueryString = (params: ListUsersParams) => {
 export const usersApi = {
   list(params: ListUsersParams) {
     return apiClient<PaginatedUsers>(`/users${toQueryString(params)}`);
+  },
+  summary() {
+    return apiClient<UserSummary>("/users/summary");
   },
   create(payload: UserPayload & { password: string; confirmPassword: string }) {
     return apiClient<{ user: AuthUser }>("/users", {

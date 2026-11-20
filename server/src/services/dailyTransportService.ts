@@ -125,6 +125,7 @@
 import { DailyTransportRecord } from "../models/DailyTransportRecord";
 import { RosterAssignment, type RosterAssignmentStatus } from "../models/RosterAssignment";
 import { Types } from "mongoose";
+import { getTaskManagerEmployeesByIds } from "./employeeService";
 
 interface DailyTransportGroupFilter {
   rosterId: Types.ObjectId | string;
@@ -243,12 +244,15 @@ export const listDailyTransportRecords = async (query: { rosterDate?: Date; page
       .populate("cabId")
       .populate("routeId")
       .populate("shiftId")
-      .populate("employees.employeeId")
       .sort({ rosterDate: -1, updatedAt: -1 })
       .skip(skip)
       .limit(query.limit),
     DailyTransportRecord.countDocuments(filter),
   ]);
+  const employeeLookup = await getTaskManagerEmployeesByIds(
+    items.flatMap((item) => item.employees.map((employee) => getIdString(employee.employeeId))),
+  );
+
   return {
     items: items.map((item) => ({
       id: item._id.toString(),
@@ -258,7 +262,13 @@ export const listDailyTransportRecords = async (query: { rosterDate?: Date; page
       driver: item.driverId,
       cab: item.cabId,
       route: item.routeId,
-      employees: item.employees,
+      employees: item.toObject().employees.map((employee) => {
+        const employeeId = getIdString(employee.employeeId);
+        return {
+          ...employee,
+          employeeId: employeeLookup.get(employeeId) ?? employeeId,
+        };
+      }),
       statusCounts: item.statusCounts,
       updatedAt: item.updatedAt,
     })),

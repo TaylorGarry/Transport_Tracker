@@ -29,3 +29,13 @@ export const updateRouteStatus = asyncHandler(async (req: Request, res: Response
   const route = await routeService.updateRouteStatus(getIdParam(req), req.body.isActive);
   res.json({ success: true, data: { route } });
 });
+
+// Delete route
+export const deleteRoute = asyncHandler(async (req: Request, res: Response) => {
+  await routeService.deleteRoute(getIdParam(req));
+
+  res.json({
+    success: true,
+    message: "Route deleted successfully.",
+  });
+});

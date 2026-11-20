@@ -11,6 +11,11 @@ export const listUsers = asyncHandler(async (req: Request, res: Response) => {
   res.json({ success: true, data });
 });
 
+export const userSummary = asyncHandler(async (_req: Request, res: Response) => {
+  const summary = await userService.getUserSummary();
+  res.json({ success: true, data: summary });
+});
+
 export const getUser = asyncHandler(async (req: Request, res: Response) => {
   const id = getIdParam(req);
   const user = await userService.getUserById(id);

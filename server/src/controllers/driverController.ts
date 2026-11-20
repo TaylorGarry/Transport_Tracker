@@ -10,6 +10,11 @@ export const listDrivers = asyncHandler(async (req: Request, res: Response) => {
   res.json({ success: true, data });
 });
 
+export const driverSummary = asyncHandler(async (_req: Request, res: Response) => {
+  const summary = await driverService.getDriverSummary();
+  res.json({ success: true, data: summary });
+});
+
 export const getDriver = asyncHandler(async (req: Request, res: Response) => {
   const driver = await driverService.getDriverById(getIdParam(req));
   res.json({ success: true, data: { driver } });

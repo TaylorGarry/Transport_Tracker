@@ -42,38 +42,55 @@ export const App = () => {
               </ProtectedRoute>
             }
           />
-          <Route
-            path="/employees"
-            element={
-              <ProtectedRoute roles={[ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER]} permissions={[PERMISSIONS.MANAGE_EMPLOYEES]}>
-                <EmployeeManagementPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/employees/:id"
-            element={
-              <ProtectedRoute roles={[ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER]} permissions={[PERMISSIONS.MANAGE_EMPLOYEES]}>
-                <EmployeeDetailsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/super-admin/employees"
-            element={
-              <ProtectedRoute roles={[ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER]} permissions={[PERMISSIONS.MANAGE_EMPLOYEES]}>
-                <EmployeeManagementPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/super-admin/employees/:id"
-            element={
-              <ProtectedRoute roles={[ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER]} permissions={[PERMISSIONS.MANAGE_EMPLOYEES]}>
-                <EmployeeDetailsPage />
-              </ProtectedRoute>
-            }
-          />
+          
+<Route
+  path="/employees"
+  element={
+    <ProtectedRoute
+      roles={[ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER]}
+      permissions={[PERMISSIONS.MANAGE_EMPLOYEES]}
+    >
+      <EmployeeManagementPage />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/employees/task-manager/:id"
+  element={
+    <ProtectedRoute
+      roles={[ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER]}
+      permissions={[PERMISSIONS.MANAGE_EMPLOYEES]}
+    >
+      <EmployeeDetailsPage />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/super-admin/employees"
+  element={
+    <ProtectedRoute
+      roles={[ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER]}
+      permissions={[PERMISSIONS.MANAGE_EMPLOYEES]}
+    >
+      <EmployeeManagementPage />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/super-admin/employees/task-manager/:id"
+  element={
+    <ProtectedRoute
+      roles={[ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER]}
+      permissions={[PERMISSIONS.MANAGE_EMPLOYEES]}
+    >
+      <EmployeeDetailsPage />
+    </ProtectedRoute>
+  }
+/>
+
           <Route
             path="/cabs"
             element={

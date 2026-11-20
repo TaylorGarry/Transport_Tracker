@@ -33,6 +33,7 @@ export interface AuthUser {
   lastLoginAt?: Date;
   createdAt?: Date;
   updatedAt?: Date;
+  source?: "legacy" | "taskManager";
 }
 
 interface UserMethods {

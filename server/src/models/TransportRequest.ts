@@ -23,7 +23,7 @@ const transportRequestSchema = new Schema<TransportRequestAttrs>(
   {
     requestType: { type: String, enum: ["CAB_REASSIGNMENT", "CAB_ARRANGEMENT", "PICKUP_DISCONTINUATION"], required: true, index: true },
     status: { type: String, enum: ["PENDING", "APPROVED", "REJECTED", "ARRANGED", "CANCELLED"], default: "PENDING", index: true },
-    employeeId: { type: Schema.Types.ObjectId, ref: "Employee", required: true, index: true },
+    employeeId: { type: Schema.Types.ObjectId, required: true, index: true },
     assignmentId: { type: Schema.Types.ObjectId, ref: "RosterAssignment", required: true, index: true },
     rosterId: { type: Schema.Types.ObjectId, ref: "WeeklyRoster", required: true, index: true },
     rosterDate: { type: Date, required: true, index: true },

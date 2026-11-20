@@ -1,6 +1,5 @@
 import bcrypt from "bcryptjs";
 import { ROLES } from "../constants/access";
-import { Employee } from "../models/Employee";
 import { User } from "../models/User";
 import { ApiError } from "../utils/apiError";
 import type { CreateUserInput, ListUsersQuery, UpdateUserInput } from "../validators/userSchemas";
@@ -45,6 +44,16 @@ export const listUsers = async (query: ListUsersQuery) => {
   };
 };
 
+export const getUserSummary = async () => {
+  const [total, active, inactive] = await Promise.all([
+    User.countDocuments({}),
+    User.countDocuments({ isActive: true }),
+    User.countDocuments({ isActive: false }),
+  ]);
+
+  return { total, active, inactive };
+};
+
 export const getUserById = async (id: string) => {
   const user = await User.findById(id);
   if (!user) {
@@ -71,13 +80,6 @@ export const createUser = async (input: CreateUserInput) => {
     permissions,
     isActive: input.isActive,
   });
-
-  if (user.employeeId) {
-    await Employee.updateMany(
-      { employeeId: user.employeeId },
-      { $set: { email } },
-    );
-  }
 
   return user.toAuthUser();
 };
@@ -110,12 +112,6 @@ export const updateUser = async (id: string, input: UpdateUserInput) => {
   }
 
   await user.save();
-  if (email !== undefined && user.employeeId) {
-    await Employee.updateMany(
-      { employeeId: user.employeeId },
-      { $set: { email } },
-    );
-  }
   return user.toAuthUser();
 };
 

@@ -42,7 +42,7 @@ const processDueOtps = async (): Promise<void> => {
           ],
         },
       ],
-    }).populate("employeeId");
+    });
 
     for (const assignment of assignments) {
       const actor = createDriverActor(assignment);

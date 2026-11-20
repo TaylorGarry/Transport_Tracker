@@ -56,6 +56,17 @@ export const listDrivers = async (query: ListDriversQuery) => {
   };
 };
 
+export const getDriverSummary = async () => {
+  const driverFilter = { role: ROLES.DRIVER };
+  const [total, active, inactive] = await Promise.all([
+    User.countDocuments(driverFilter),
+    User.countDocuments({ ...driverFilter, isActive: true }),
+    User.countDocuments({ ...driverFilter, isActive: false }),
+  ]);
+
+  return { total, active, inactive };
+};
+
 export const getDriverById = async (id: string) => {
   const driver = await ensureDriver(id);
   return driver.toAuthUser();

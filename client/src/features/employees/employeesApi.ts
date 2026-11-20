@@ -1,5 +1,11 @@
+
 import { apiClient } from "../../api/client";
-import type { Employee, PaginatedEmployees } from "../../types/api";
+
+import type {
+  TaskManagerEmployee,
+  TaskManagerEmployeeSummary,
+  PaginatedTaskManagerEmployees,
+} from "../../types/api";
 
 export interface ListEmployeesParams {
   search?: string;
@@ -8,51 +14,73 @@ export interface ListEmployeesParams {
   limit?: number;
 }
 
-export interface EmployeePayload {
-  employeeId: string;
-  pseudoName: string;
-  name: string;
-  email: string;
-  phone?: string;
-  department?: string;
-  designation?: string;
-  isActive: boolean;
-}
-
 const toQueryString = (params: ListEmployeesParams) => {
   const query = new URLSearchParams();
+
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== "") {
       query.set(key, String(value));
     }
   });
+
   const value = query.toString();
   return value ? `?${value}` : "";
 };
 
 export const employeesApi = {
-  list(params: ListEmployeesParams) {
-    return apiClient<PaginatedEmployees>(`/employees${toQueryString(params)}`);
+  myProfile() {
+    return apiClient<{ employee: TaskManagerEmployee }>("/employees/me");
   },
-  get(id: string) {
-    return apiClient<{ employee: Employee }>(`/employees/${id}`);
+  // GET /employees
+  // List employees from TaskManager_dev
+  listTaskManager(params: ListEmployeesParams) {
+    return apiClient<PaginatedTaskManagerEmployees>(
+      `/employees${toQueryString(params)}`
+    );
   },
-  create(payload: EmployeePayload) {
-    return apiClient<{ employee: Employee }>("/employees", {
-      method: "POST",
-      body: JSON.stringify(payload),
+
+  async listAllActiveTaskManagerEmployees() {
+    const firstPage = await this.listTaskManager({
+      page: 1,
+      limit: 100,
+      status: "active",
     });
+    if (firstPage.pagination.pages <= 1) {
+      return firstPage;
+    }
+
+    const remainingPages = await Promise.all(
+      Array.from({ length: firstPage.pagination.pages - 1 }, (_, index) =>
+        this.listTaskManager({
+          page: index + 2,
+          limit: 100,
+          status: "active",
+        }),
+      ),
+    );
+
+    return {
+      ...firstPage,
+      items: [
+        ...firstPage.items,
+        ...remainingPages.flatMap((page) => page.items),
+      ],
+    };
   },
-  update(id: string, payload: Partial<EmployeePayload>) {
-    return apiClient<{ employee: Employee }>(`/employees/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(payload),
-    });
+
+  // GET /employees/summary
+  // Get TaskManager employee statistics
+  taskManagerSummary() {
+    return apiClient<TaskManagerEmployeeSummary>(
+      "/employees/summary"
+    );
   },
-  updateStatus(id: string, isActive: boolean) {
-    return apiClient<{ employee: Employee }>(`/employees/${id}/status`, {
-      method: "PATCH",
-      body: JSON.stringify({ isActive }),
-    });
+
+  // GET /employees/:id
+  // Get a specific TaskManager employee by MongoDB _id
+  getTaskManager(id: string) {
+    return apiClient<{ employee: TaskManagerEmployee }>(
+      `/employees/${encodeURIComponent(id)}`
+    );
   },
 };
