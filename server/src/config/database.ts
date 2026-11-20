@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 import { env } from "./env";
 import { RosterAssignment } from "../models/RosterAssignment";

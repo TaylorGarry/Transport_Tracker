@@ -1,4 +1,3 @@
-
 import mongoose, { type Connection } from "mongoose";
 import { env } from "./env";
 
