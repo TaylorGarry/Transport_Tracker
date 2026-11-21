@@ -2,7 +2,12 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { User } from "../models/User";
 import { getTaskManagerUserModel } from "../models/TaskManagerUser";
-import { ROLES, PERMISSIONS, type Role } from "../constants/access";
+import {
+  isLegacyAdminRole,
+  normalizeLegacyRole,
+  PERMISSIONS,
+  ROLES,
+} from "../constants/access";
 import { ApiError } from "../utils/apiError";
 import { signAccessToken } from "../utils/token";
 import type {
@@ -18,7 +23,7 @@ export const login = async (input: LoginInput) => {
   const identifier = input.identifier.trim();
   const TaskManagerUser = getTaskManagerUserModel();
   const taskManagerUser = await TaskManagerUser.findOne({
-    accountType: { $in: ["employee", "admin", "superAdmin"] },
+    accountType: "employee",
     $or: [
       { username: new RegExp(`^${identifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") },
       { empId: new RegExp(`^${identifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") },
@@ -27,18 +32,16 @@ export const login = async (input: LoginInput) => {
   }).select("+password");
 
   if (taskManagerUser) {
+    if (String(taskManagerUser.accountType).toLowerCase() !== "employee") {
+      throw new ApiError(401, "Invalid login credentials.", "INVALID_CREDENTIALS");
+    }
     const active = taskManagerUser.isActive !== false && taskManagerUser.active !== false;
     if (!active) throw new ApiError(403, "This account is inactive.", "ACCOUNT_INACTIVE");
     if (!(await bcrypt.compare(input.password, String(taskManagerUser.password ?? "")))) {
       throw new ApiError(401, "Invalid login credentials.", "INVALID_CREDENTIALS");
     }
 
-    const accountType = String(taskManagerUser.accountType).toLowerCase();
-    const role: Role = accountType === "superadmin"
-      ? ROLES.SUPER_ADMIN
-      : accountType === "admin"
-        ? ROLES.TRANSPORT_MANAGER
-        : ROLES.EMPLOYEE;
+    const role = ROLES.EMPLOYEE;
     const user = {
       id: taskManagerUser._id.toString(),
       employeeId: taskManagerUser.empId,
@@ -46,7 +49,7 @@ export const login = async (input: LoginInput) => {
       email: taskManagerUser.personalEmailId || taskManagerUser.username || "",
       phone: taskManagerUser.contactNumber,
       role,
-      permissions: role === ROLES.TRANSPORT_MANAGER ? Object.values(PERMISSIONS) : [],
+      permissions: [],
       isActive: true,
       createdAt: taskManagerUser.createdAt,
       updatedAt: taskManagerUser.updatedAt,
@@ -58,7 +61,7 @@ export const login = async (input: LoginInput) => {
     };
   }
 
-  // Drivers continue to authenticate against the legacy transport database.
+  // Drivers and transport administrators authenticate against the legacy database.
   const user = await User.findOne({
     $or: [{ email: identifier.toLowerCase() }, { employeeId: identifier }],
   }).select("+passwordHash");
@@ -66,7 +69,8 @@ export const login = async (input: LoginInput) => {
   if (!user || !(await user.comparePassword(input.password))) {
     throw new ApiError(401, "Invalid login credentials.", "INVALID_CREDENTIALS");
   }
-  if (user.role !== ROLES.DRIVER) {
+  const role = normalizeLegacyRole(user.role);
+  if (!role || role === ROLES.EMPLOYEE) {
     throw new ApiError(401, "Invalid login credentials.", "INVALID_CREDENTIALS");
   }
   if (!user.isActive) {
@@ -76,16 +80,32 @@ export const login = async (input: LoginInput) => {
   user.lastLoginAt = new Date();
   await user.save();
 
+  const permissions = isLegacyAdminRole(user.role)
+    ? Object.values(PERMISSIONS)
+    : role === ROLES.TRANSPORT_MANAGER
+      ? user.permissions
+      : [];
+
   return {
-    token: signAccessToken({ userId: user._id.toString(), role: user.role, source: "legacy" }),
-    user: { ...user.toAuthUser(), source: "legacy" as const },
+    token: signAccessToken({ userId: user._id.toString(), role, source: "legacy" }),
+    user: { ...user.toAuthUser(), role, permissions, source: "legacy" as const },
   };
 };
 
-export const changePassword = async (userId: string, input: ChangePasswordInput): Promise<void> => {
-  const TaskManagerUser = getTaskManagerUserModel();
-  const taskManagerUser = await TaskManagerUser.findById(userId).select("+password");
-  if (taskManagerUser) {
+export const changePassword = async (
+  userId: string,
+  input: ChangePasswordInput,
+  source: "legacy" | "taskManager",
+): Promise<void> => {
+  if (source === "taskManager") {
+    const TaskManagerUser = getTaskManagerUserModel();
+    const taskManagerUser = await TaskManagerUser.findOne({
+      _id: userId,
+      accountType: "employee",
+    }).select("+password");
+    if (!taskManagerUser) {
+      throw new ApiError(404, "User not found.", "USER_NOT_FOUND");
+    }
     if (!(await bcrypt.compare(input.currentPassword, String(taskManagerUser.password ?? "")))) {
       throw new ApiError(400, "Current password is incorrect.", "INVALID_CURRENT_PASSWORD");
     }
@@ -93,6 +113,7 @@ export const changePassword = async (userId: string, input: ChangePasswordInput)
     await taskManagerUser.save();
     return;
   }
+
   const user = await User.findById(userId).select("+passwordHash");
   if (!user) {
     throw new ApiError(404, "User not found.", "USER_NOT_FOUND");

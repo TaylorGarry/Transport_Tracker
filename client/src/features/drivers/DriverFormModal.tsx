@@ -3,13 +3,15 @@ import { Eye, EyeOff, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm, type UseFormSetError } from "react-hook-form";
 import { z } from "zod";
+import { useQuery } from "@tanstack/react-query";
 import { ApiClientError } from "../../api/client";
 import type { AuthUser } from "../../types/api";
 import type { DriverPayload } from "./driversApi";
+import { cabsApi } from "../cabs/cabsApi";
 
 const driverFormSchema = z
   .object({
-    vehicleNumber: z.string().trim().min(1, "Vehicle number is required."),
+    cabId: z.string().trim().min(1, "Please select a cab."),
     name: z.string().trim().min(2, "Name is required.").max(120),
     email: z.string().trim().email("Valid email is required."),
     phone: z.string().trim().optional().or(z.literal("")),
@@ -48,6 +50,19 @@ const mapServerErrors = (
 };
 
 export const DriverFormModal = ({ driver, onClose, onSubmit }: DriverFormModalProps) => {
+  const cabsQuery = useQuery({
+    queryKey: ["cabs", { driverForm: true }],
+    queryFn: async () => {
+      const firstPage = await cabsApi.list({ page: 1, limit: 100 });
+      const remainingPages = await Promise.all(
+        Array.from({ length: Math.max(0, firstPage.pagination.pages - 1) }, (_, index) =>
+          cabsApi.list({ page: index + 2, limit: 100 }),
+        ),
+      );
+      return [firstPage, ...remainingPages].flatMap((page) => page.items);
+    },
+  });
+  const cabs = cabsQuery.data ?? [];
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -55,7 +70,7 @@ export const DriverFormModal = ({ driver, onClose, onSubmit }: DriverFormModalPr
   const form = useForm<DriverFormValues>({
     resolver: zodResolver(driverFormSchema),
     defaultValues: {
-      vehicleNumber: "",
+      cabId: "",
       name: "",
       email: "",
       phone: "",
@@ -68,7 +83,7 @@ export const DriverFormModal = ({ driver, onClose, onSubmit }: DriverFormModalPr
   useEffect(() => {
     if (driver) {
       form.reset({
-        vehicleNumber: driver.vehicleNumber ?? "",
+        cabId: driver.cabId ?? cabs.find((cab) => cab.cabNumber === driver.vehicleNumber)?.id ?? "",
         name: driver.name,
         email: driver.email,
         phone: driver.phone ?? "",
@@ -78,7 +93,7 @@ export const DriverFormModal = ({ driver, onClose, onSubmit }: DriverFormModalPr
       });
     } else {
       form.reset({
-        vehicleNumber: "",
+        cabId: "",
         name: "",
         email: "",
         phone: "",
@@ -104,7 +119,7 @@ export const DriverFormModal = ({ driver, onClose, onSubmit }: DriverFormModalPr
 
     try {
       await onSubmit({
-        vehicleNumber: values.vehicleNumber,
+        cabId: values.cabId,
         name: values.name,
         email: values.email,
         phone: values.phone,
@@ -172,10 +187,13 @@ export const DriverFormModal = ({ driver, onClose, onSubmit }: DriverFormModalPr
             </div>
 
             <div>
-              <label className="label font-semibold">Vehicle Number *</label>
-              <input className="field mt-1.5 text-sm font-medium sm:text-base" {...form.register("vehicleNumber")} />
-              {form.formState.errors.vehicleNumber?.message ? (
-                <p className="mt-1 text-xs font-semibold text-red-600">{form.formState.errors.vehicleNumber.message}</p>
+              <label className="label font-semibold">Select Cab *</label>
+              <select className="field mt-1.5 text-sm font-medium sm:text-base" {...form.register("cabId")} disabled={cabsQuery.isLoading || cabs.length === 0}>
+                <option value="">{cabsQuery.isLoading ? "Loading cabs..." : cabs.length ? "Select a cab" : "No cabs available"}</option>
+                {cabs.map((cab) => <option key={cab.id} value={cab.id} disabled={!cab.isActive && cab.id !== driver?.cabId}>{cab.cabNumber} · {cab.registrationNumber}{cab.isActive ? "" : " (inactive)"}</option>)}
+              </select>
+              {form.formState.errors.cabId?.message ? (
+                <p className="mt-1 text-xs font-semibold text-red-600">{form.formState.errors.cabId.message}</p>
               ) : null}
             </div>
             <div>

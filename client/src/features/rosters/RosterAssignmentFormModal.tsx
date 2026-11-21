@@ -108,7 +108,7 @@ const getDateWithTime = (dateStr: string, timeStr: string): string => {
 interface RosterAssignmentFormModalProps {
   roster: WeeklyRoster;
   employees: TaskManagerEmployee[];
-  drivers: Array<{ id: string; name: string; vehicleNumber?: string; email: string; isActive: boolean }>;
+  drivers: Array<{ id: string; name: string; cabId?: string; email: string; isActive: boolean }>;
   cabs: Cab[];
   routes: TransportRoute[];
   shifts: Shift[];
@@ -374,11 +374,18 @@ export const RosterAssignmentFormModal = ({
             <div className="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div>
                 <label className="label font-semibold">Driver *</label>
-                <select className="field mt-1.5 text-sm font-medium sm:text-base" {...form.register("driverId")}>
+                <select
+                  className="field mt-1.5 text-sm font-medium sm:text-base"
+                  {...form.register("driverId", {
+                    onChange: (event) => {
+                      const driver = drivers.find((item) => item.id === event.target.value);
+                      form.setValue("cabId", driver?.cabId ?? "", { shouldValidate: true });
+                    },
+                  })}
+                >
                   <option value="">Select driver</option>
                   {drivers.map((driver) => (
                     <option key={driver.id} value={driver.id}>
-                      {driver.vehicleNumber ? `${driver.vehicleNumber} - ` : ""}
                       {driver.name}
                     </option>
                   ))}

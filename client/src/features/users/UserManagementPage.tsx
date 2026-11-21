@@ -7,7 +7,7 @@ import { PermissionModal } from "./PermissionModal";
 import { UserFormModal } from "./UserFormModal";
 import { usersApi, type UserPayload } from "./usersApi";
 
-const roleOptions = Object.entries(ROLE_LABELS) as [Role, string][];
+const roleOptions = ([ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER] as const).map((role) => [role, ROLE_LABELS[role]] as [Role, string]);
 const PAGE_SIZE = 10;
 
 export const UserManagementPage = () => {
@@ -162,7 +162,7 @@ export const UserManagementPage = () => {
   <input
     type="search"
     className="field-search h-10 text-xs font-medium sm:text-sm"
-    placeholder="Search by name, email, or employee ID"
+    placeholder="Search by name or email"
     value={search}
     onChange={(event) => setSearch(event.target.value)}
   />
@@ -205,7 +205,6 @@ export const UserManagementPage = () => {
               <tr>
                 <th className="px-3 py-3 sm:px-4">User</th>
                 <th className="px-3 py-3 sm:px-4">Role</th>
-                <th className="px-3 py-3 sm:px-4">Employee ID</th>
                 <th className="px-3 py-3 sm:px-4">Status</th>
                 <th className="px-3 py-3 sm:px-4">Permissions</th>
                 <th className="px-3 py-3 text-right sm:px-4">Actions</th>
@@ -214,7 +213,7 @@ export const UserManagementPage = () => {
             <tbody className="divide-y divide-slate-100">
               {usersQuery.isLoading ? (
                 <tr>
-                  <td className="px-4 py-10 text-center text-sm text-slate-500" colSpan={6}>
+                  <td className="px-4 py-10 text-center text-sm text-slate-500" colSpan={5}>
                     <span className="inline-flex items-center gap-2">
                       <span className="h-4 w-4 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
                       Loading users...
@@ -223,7 +222,7 @@ export const UserManagementPage = () => {
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td className="px-4 py-10 text-center text-sm text-slate-500" colSpan={6}>
+                  <td className="px-4 py-10 text-center text-sm text-slate-500" colSpan={5}>
                     No users found.
                   </td>
                 </tr>
@@ -235,7 +234,6 @@ export const UserManagementPage = () => {
                       <p className="text-[10px] font-medium text-slate-500 break-all sm:text-[11px]">{user.email}</p>
                     </td>
                     <td className="px-3 py-3 font-semibold text-slate-700 sm:px-4">{ROLE_LABELS[user.role]}</td>
-                    <td className="px-3 py-3 text-slate-500 sm:px-4">{user.employeeId || "-"}</td>
                     <td className="px-3 py-3 sm:px-4">
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold sm:text-xs ${

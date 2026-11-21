@@ -16,11 +16,10 @@ const passwordSchema = z
 
 const userFormSchema = z
   .object({
-    employeeId: z.string().optional(),
     name: z.string().min(2, "Name is required."),
     email: z.string().email("Valid email is required."),
     phone: z.string().optional(),
-    role: z.enum([ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER, ROLES.DRIVER, ROLES.EMPLOYEE]),
+    role: z.enum([ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER]),
     password: z.string().optional(),
     confirmPassword: z.string().optional(),
     isActive: z.boolean(),
@@ -52,11 +51,10 @@ export const UserFormModal = ({ user, onClose, onSubmit }: UserFormModalProps) =
   const form = useForm<UserFormValues>({
     resolver: zodResolver(userFormSchema),
     defaultValues: {
-      employeeId: "",
       name: "",
       email: "",
       phone: "",
-      role: ROLES.EMPLOYEE,
+      role: ROLES.TRANSPORT_MANAGER,
       password: "",
       confirmPassword: "",
       isActive: true,
@@ -69,7 +67,6 @@ export const UserFormModal = ({ user, onClose, onSubmit }: UserFormModalProps) =
   useEffect(() => {
     if (user) {
       form.reset({
-        employeeId: user.employeeId ?? "",
         name: user.name,
         email: user.email,
         phone: user.phone ?? "",
@@ -83,10 +80,6 @@ export const UserFormModal = ({ user, onClose, onSubmit }: UserFormModalProps) =
   }, [form, user]);
 
   const submit = form.handleSubmit(async (values) => {
-    if (values.role === ROLES.EMPLOYEE && !values.employeeId?.trim()) {
-      form.setError("employeeId", { message: "Employee ID is required for employee accounts." });
-      return;
-    }
     if (!isEditing && !values.password) {
       form.setError("password", { message: "Password is required." });
       return;
@@ -97,7 +90,6 @@ export const UserFormModal = ({ user, onClose, onSubmit }: UserFormModalProps) =
     }
 
     await onSubmit({
-      employeeId: values.employeeId,
       name: values.name,
       email: values.email,
       phone: values.phone,
@@ -169,15 +161,6 @@ export const UserFormModal = ({ user, onClose, onSubmit }: UserFormModalProps) =
               ) : null}
             </div>
             <div>
-              <label className="label font-semibold">
-                Employee ID{role === ROLES.EMPLOYEE ? " *" : ""}
-              </label>
-              <input className="field mt-1.5 text-sm font-medium sm:text-base" {...form.register("employeeId")} />
-              {form.formState.errors.employeeId?.message ? (
-                <p className="mt-1 text-xs font-semibold text-red-600">{form.formState.errors.employeeId.message}</p>
-              ) : null}
-            </div>
-            <div>
               <label className="label font-semibold">Phone</label>
               <input className="field mt-1.5 text-sm font-medium sm:text-base" {...form.register("phone")} />
             </div>
@@ -193,9 +176,9 @@ export const UserFormModal = ({ user, onClose, onSubmit }: UserFormModalProps) =
             <div>
               <label className="label font-semibold">Role *</label>
               <select className="field mt-1.5 text-sm font-medium sm:text-base" {...form.register("role")}>
-                {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                {([ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER] as const).map((value) => (
                   <option key={value} value={value}>
-                    {label}
+                    {ROLE_LABELS[value]}
                   </option>
                 ))}
               </select>

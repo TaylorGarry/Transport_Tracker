@@ -17,6 +17,7 @@ export interface AuthUser {
   id: string;
   employeeId?: string;
   vehicleNumber?: string;
+  cabId?: string;
   name: string;
   email: string;
   phone?: string;
@@ -110,7 +111,7 @@ export interface WeeklyRoster {
   weekStartDate: string;
   weekEndDate: string;
   status: "DRAFT" | "PUBLISHED";
-  createdBy: AuthUser | string;
+  createdBy: AuthUser | string | null;
   createdAt?: string;
   updatedAt?: string;
   assignments?: RosterAssignment[];
@@ -314,6 +315,8 @@ export interface UserSummary {
   total: number;
   active: number;
   inactive: number;
+  superAdmins: number;
+  transportManagers: number;
 }
 
 export interface PaginatedDrivers {

@@ -4,7 +4,7 @@ import { PERMISSION_VALUES, ROLE_VALUES, type Permission, type Role } from "../c
 
 export interface UserAttrs {
   employeeId?: string;
-  vehicleNumber?: string;
+  cabId?: mongoose.Types.ObjectId;
   name: string;
   email: string;
   phone?: string;
@@ -24,6 +24,7 @@ export interface AuthUser {
   id: string;
   employeeId?: string;
   vehicleNumber?: string;
+  cabId?: string;
   name: string;
   email: string;
   phone?: string;
@@ -53,11 +54,7 @@ const userSchema = new Schema<UserAttrs, UserModel, UserMethods>(
       sparse: true,
       unique: true,
     },
-    vehicleNumber: {
-      type: String,
-      trim: true,
-      index: true,
-    },
+    cabId: { type: Schema.Types.ObjectId, ref: "Cab", index: true },
     name: {
       type: String,
       required: true,
@@ -125,7 +122,7 @@ userSchema.methods.toAuthUser = function toAuthUser(): AuthUser {
   return {
     id: this._id.toString(),
     employeeId: this.employeeId,
-    vehicleNumber: this.vehicleNumber,
+    cabId: this.cabId?.toString(),
     name: this.name,
     email: this.email,
     phone: this.phone,

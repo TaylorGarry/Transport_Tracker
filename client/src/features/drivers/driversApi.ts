@@ -9,7 +9,7 @@ export interface ListDriversParams {
 }
 
 export interface DriverPayload {
-  vehicleNumber?: string;
+  cabId: string;
   name: string;
   email: string;
   phone?: string;

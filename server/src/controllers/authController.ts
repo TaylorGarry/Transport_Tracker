@@ -23,7 +23,7 @@ export const me = asyncHandler(async (req: Request, res: Response) => {
 
 export const changePassword = asyncHandler(
   async (req: Request<object, object, ChangePasswordInput>, res: Response) => {
-    await authService.changePassword(req.user?.id ?? "", req.body);
+    await authService.changePassword(req.user?.id ?? "", req.body, req.user?.source ?? "legacy");
     res.json({ success: true, message: "Password changed successfully." });
   },
 );

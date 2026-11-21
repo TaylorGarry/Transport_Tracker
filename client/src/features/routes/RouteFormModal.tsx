@@ -37,7 +37,7 @@ const stringifyPickupLocations = (pickupLocations: string[]) => pickupLocations.
 const splitPickupLocations = (value?: string) =>
   value
     ? value
-        .split(/[\n,]/)
+        .split(/\r?\n/)
         .map((location) => location.trim())
         .filter(Boolean)
     : [];
@@ -59,7 +59,7 @@ export const RouteFormModal = ({ route, onClose, onSubmit, onDelete }: RouteForm
   const pickupLocationsText = form.watch("pickupLocationsText");
 const parsedPickupLocations = pickupLocationsText
   ? pickupLocationsText
-      .split(/[\n,]/)
+      .split(/\r?\n/)
       .map((l) => l.trim())
       .filter(Boolean)
   : [];

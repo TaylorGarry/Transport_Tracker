@@ -12,16 +12,15 @@ const normalizeOptional = (value?: string): string | undefined => {
 const normalizeEmail = (value: string): string => value.replace(/\\@/g, "@").trim().toLowerCase();
 
 export const listUsers = async (query: ListUsersQuery) => {
-  const filter: Record<string, unknown> = {};
+  const filter: Record<string, unknown> = { role: { $in: [ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER] } };
   if (query.search) {
     filter.$or = [
       { name: new RegExp(query.search, "i") },
       { email: new RegExp(query.search, "i") },
-      { employeeId: new RegExp(query.search, "i") },
     ];
   }
   if (query.role) {
-    filter.role = query.role;
+    filter.role = { $in: [query.role].filter((role) => role === ROLES.SUPER_ADMIN || role === ROLES.TRANSPORT_MANAGER) };
   }
   if (query.status) {
     filter.isActive = query.status === "active";
@@ -45,13 +44,16 @@ export const listUsers = async (query: ListUsersQuery) => {
 };
 
 export const getUserSummary = async () => {
-  const [total, active, inactive] = await Promise.all([
-    User.countDocuments({}),
-    User.countDocuments({ isActive: true }),
-    User.countDocuments({ isActive: false }),
+  const managedRoles = [ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER];
+  const [total, active, inactive, superAdmins, transportManagers] = await Promise.all([
+    User.countDocuments({ role: { $in: managedRoles } }),
+    User.countDocuments({ role: { $in: managedRoles }, isActive: true }),
+    User.countDocuments({ role: { $in: managedRoles }, isActive: false }),
+    User.countDocuments({ role: ROLES.SUPER_ADMIN }),
+    User.countDocuments({ role: ROLES.TRANSPORT_MANAGER }),
   ]);
 
-  return { total, active, inactive };
+  return { total, active, inactive, superAdmins, transportManagers };
 };
 
 export const getUserById = async (id: string) => {
@@ -63,15 +65,11 @@ export const getUserById = async (id: string) => {
 };
 
 export const createUser = async (input: CreateUserInput) => {
-  if (input.role === ROLES.EMPLOYEE && !normalizeOptional(input.employeeId)) {
-    throw new ApiError(400, "Employee ID is required for employee accounts.", "EMPLOYEE_ID_REQUIRED");
-  }
   const passwordHash = await bcrypt.hash(input.password, 12);
   const permissions = input.role === ROLES.TRANSPORT_MANAGER ? input.permissions : [];
   const email = normalizeEmail(input.email);
 
   const user = await User.create({
-    employeeId: normalizeOptional(input.employeeId),
     name: input.name,
     email,
     phone: normalizeOptional(input.phone),
@@ -90,7 +88,9 @@ export const updateUser = async (id: string, input: UpdateUserInput) => {
     throw new ApiError(404, "User not found.", "USER_NOT_FOUND");
   }
 
-  if (input.employeeId !== undefined) user.employeeId = normalizeOptional(input.employeeId);
+  if (user.role !== ROLES.SUPER_ADMIN && user.role !== ROLES.TRANSPORT_MANAGER) {
+    throw new ApiError(400, "Only Super Admin and Transport Manager accounts can be managed here.", "INVALID_ROLE");
+  }
   if (input.name !== undefined) user.name = input.name;
   const email = input.email !== undefined ? normalizeEmail(input.email) : undefined;
   if (email !== undefined) user.email = email;
@@ -103,9 +103,6 @@ export const updateUser = async (id: string, input: UpdateUserInput) => {
   if (input.password !== undefined) {
     user.passwordHash = await bcrypt.hash(input.password, 12);
     user.passwordChangedAt = new Date();
-  }
-  if (user.role === ROLES.EMPLOYEE && !normalizeOptional(user.employeeId)) {
-    throw new ApiError(400, "Employee ID is required for employee accounts.", "EMPLOYEE_ID_REQUIRED");
   }
   if (user.role !== ROLES.TRANSPORT_MANAGER) {
     user.permissions = [];

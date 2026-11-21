@@ -3,7 +3,7 @@ import { passwordSchema } from "./common";
 
 export const createDriverSchema = z
   .object({
-    vehicleNumber: z.string().trim().min(1, "Vehicle number is required."),
+    cabId: z.string().trim().min(1, "Please select a cab."),
     name: z.string().trim().min(2, "Name is required.").max(120),
     email: z.string().trim().email("Valid email is required."),
     phone: z.string().trim().optional().or(z.literal("")),
@@ -17,7 +17,7 @@ export const createDriverSchema = z
   });
 
 export const updateDriverSchema = z.object({
-  vehicleNumber: z.string().trim().min(1, "Vehicle number cannot be empty.").optional().or(z.literal("")),
+  cabId: z.string().trim().min(1, "Please select a cab.").optional(),
   name: z.string().trim().min(2, "Name is required.").max(120).optional(),
   email: z.string().trim().email("Valid email is required.").optional(),
   phone: z.string().trim().optional().or(z.literal("")),

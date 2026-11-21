@@ -11,7 +11,6 @@ export interface ListUsersParams {
 }
 
 export interface UserPayload {
-  employeeId?: string;
   name: string;
   email: string;
   phone?: string;
