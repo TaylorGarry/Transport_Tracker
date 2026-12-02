@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import bcrypt from "bcryptjs";
 import { ROLES } from "../src/constants/access";
+import { Cab } from "../src/models/Cab";
 import { User } from "../src/models/User";
 import { ApiError } from "../src/utils/apiError";
 import {
@@ -48,6 +49,9 @@ const createDriverDoc = (overrides: Record<string, unknown> = {}) =>
 const restore = (key: keyof typeof User, value: unknown) => {
   (User as any)[key] = value;
 };
+const restoreCab = (key: keyof typeof Cab, value: unknown) => {
+  (Cab as any)[key] = value;
+};
 
 test("listDrivers returns paginated drivers", async () => {
   const originalFind = User.find;
@@ -78,6 +82,12 @@ test("listDrivers returns paginated drivers", async () => {
 
 test("createDriver hashes password and sets driver role", async () => {
   const originalCreate = User.create;
+  const originalFindOne = Cab.findOne;
+  restoreCab("findOne", async () => ({
+    _id: "507f1f77bcf86cd799439013",
+    cabNumber: "VH-01-AB-1234",
+    isActive: true,
+  }));
   restore("create", async (payload: any) =>
     createDriverDoc({
       ...payload,
@@ -87,7 +97,7 @@ test("createDriver hashes password and sets driver role", async () => {
 
   try {
     const driver = await createDriver({
-      vehicleNumber: "VH-01-AB-1234",
+      cabId: "507f1f77bcf86cd799439013",
       name: "Driver One",
       email: "driver@example.com",
       phone: "9999999999",
@@ -100,6 +110,7 @@ test("createDriver hashes password and sets driver role", async () => {
     assert.equal(driver.email, "driver@example.com");
   } finally {
     restore("create", originalCreate);
+    restoreCab("findOne", originalFindOne);
   }
 });
 
@@ -146,7 +157,6 @@ test("updateDriver keeps driver role intact", async () => {
 
   try {
     const driver = await updateDriver("507f1f77bcf86cd799439012", {
-      vehicleNumber: "VH-01-AB-9876",
       name: "Driver Updated",
       password: "Password2",
       confirmPassword: "Password2",
