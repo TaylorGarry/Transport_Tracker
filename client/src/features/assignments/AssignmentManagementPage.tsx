@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Edit3, Plus, Search, ToggleLeft, ToggleRight, X } from "lucide-react";
+import { Edit3, Plus, Search, ToggleLeft, ToggleRight, X, Link2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiClientError } from "../../api/client";
 import { cabsApi } from "../cabs/cabsApi";
-import type { Cab, Employee, EmployeeAssignment, TransportRoute } from "../../types/api";
+import type { Cab, TaskManagerEmployee, EmployeeAssignment, TransportRoute } from "../../types/api";
 import { employeesApi } from "../employees/employeesApi";
 import { routesApi } from "../routes/routesApi";
 import { AssignmentFormModal } from "./AssignmentFormModal";
@@ -31,7 +31,7 @@ export const AssignmentManagementPage = () => {
 
   const employeesQuery = useQuery({
     queryKey: ["assignment-options", "employees"],
-    queryFn: () => employeesApi.list({ page: 1, limit: 100 }),
+    queryFn: () => employeesApi.listAllActiveTaskManagerEmployees(),
   });
 
   const routesQuery = useQuery({
@@ -78,7 +78,7 @@ export const AssignmentManagementPage = () => {
     },
   });
 
-  const employees = employeesQuery.data?.items ?? [];
+  const employees: TaskManagerEmployee[] = employeesQuery.data?.items ?? [];
   const routes = routesQuery.data?.items ?? [];
   const cabs = cabsQuery.data?.items ?? [];
   const assignments = assignmentsQuery.data?.items ?? [];
@@ -87,38 +87,62 @@ export const AssignmentManagementPage = () => {
   const isOptionsLoading = employeesQuery.isLoading || routesQuery.isLoading || cabsQuery.isLoading;
 
   return (
-    <section className="space-y-5">
-      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-wide text-cargo">Planning</p>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Employee assignments</h1>
-          <p className="mt-2 max-w-2xl text-sm text-steel">Assign each employee to a default route and cab.</p>
+    <section className="mx-auto w-full max-w-7xl space-y-5 px-4 py-6 sm:space-y-6 sm:px-6 sm:py-8 lg:px-8">
+      {/* Header — gradient banner */}
+      <div className="relative overflow-hidden rounded-2xl border border-blue-200/70 bg-gradient-to-br from-white via-blue-50/40 to-blue-50 px-5 py-6 shadow-sm sm:px-8 sm:py-7">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-blue-200/40 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-20 -left-10 h-40 w-40 rounded-full bg-sky-200/30 blur-3xl" />
+
+        <div className="relative flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div className="min-w-0">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-600/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700 ring-1 ring-inset ring-blue-600/20 sm:text-[11px]">
+              <Link2 size={11} className="shrink-0" />
+              Planning
+            </span>
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-blue-950 sm:text-3xl">
+              Employee assignments
+            </h1>
+            <p className="mt-1.5 max-w-2xl text-xs font-medium leading-relaxed text-blue-800/90 sm:text-sm">
+              Assign each employee to a default route and cab.
+            </p>
+          </div>
+          <button
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/25 transition hover:bg-blue-700 hover:shadow-lg hover:shadow-blue-500/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60 sm:w-auto sm:px-5 sm:text-sm"
+            onClick={() => {
+              setPageError(null);
+              setShowCreate(true);
+            }}
+            disabled={isOptionsLoading}
+          >
+            <Plus size={17} />
+            Add Assignment
+          </button>
         </div>
-        <button
-          className="btn-primary"
-          onClick={() => {
-            setPageError(null);
-            setShowCreate(true);
-          }}
-          disabled={isOptionsLoading}
-        >
-          <Plus size={17} />
-          Add Assignment
-        </button>
       </div>
 
-      <div className="rounded-md border border-line bg-white p-4 shadow-sm">
-        <div className="grid gap-3 md:grid-cols-[1fr_180px]">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-steel" size={17} />
+      {/* Filter card */}
+      <div className="rounded-xl border border-slate-200/80 bg-white p-3 shadow-sm sm:p-4">
+        <div className="grid gap-2.5 sm:gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-[minmax(220px,1fr)_180px]">
+          <div className="relative sm:col-span-2 md:col-span-1">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              size={16}
+              aria-hidden="true"
+            />
             <input
-              className="field pl-10"
+              type="search"
+              className="field-search h-10 w-full text-xs font-medium sm:text-sm"
               placeholder="Search by employee, route, or cab"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
+              aria-label="Search assignments"
             />
           </div>
-          <select className="field" value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
+          <select
+            className="field h-10 w-full border-slate-200 bg-white text-xs font-medium text-rail focus:border-blue-500 sm:text-sm"
+            value={status}
+            onChange={(event) => setStatus(event.target.value as typeof status)}
+          >
             <option value="">All statuses</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
@@ -127,72 +151,79 @@ export const AssignmentManagementPage = () => {
       </div>
 
       {pageError ? (
-        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{pageError}</div>
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">{pageError}</div>
       ) : null}
 
-      <div className="overflow-hidden rounded-md border border-line bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1100px] text-left text-sm">
-            <thead className="border-b border-line bg-mist text-xs uppercase tracking-wide text-steel">
+      {/* Table card */}
+      <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm">
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full min-w-[1100px] text-left text-[11px] font-medium sm:text-xs">
+            <thead className="border-b border-slate-200 bg-gradient-to-r from-blue-50 to-slate-50 text-[9px] font-bold uppercase tracking-wider text-blue-800 sm:text-[10px]">
               <tr>
-                <th className="px-4 py-3">Employee</th>
-                <th className="px-4 py-3">Route</th>
-                <th className="px-4 py-3">Cab</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-3 py-3 sm:px-4">Employee</th>
+                <th className="px-3 py-3 sm:px-4">Route</th>
+                <th className="px-3 py-3 sm:px-4">Cab</th>
+                <th className="px-3 py-3 sm:px-4">Status</th>
+                <th className="px-3 py-3 text-right sm:px-4">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-slate-100">
               {assignmentsQuery.isLoading ? (
                 <tr>
-                  <td className="px-4 py-8 text-center text-steel" colSpan={5}>
-                    Loading assignments...
+                  <td className="px-4 py-10 text-center text-sm text-slate-500" colSpan={5}>
+                    <span className="inline-flex items-center gap-2">
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
+                      Loading assignments...
+                    </span>
                   </td>
                 </tr>
               ) : assignments.length === 0 ? (
                 <tr>
-                  <td className="px-4 py-8 text-center text-steel" colSpan={5}>
+                  <td className="px-4 py-10 text-center text-sm text-slate-500" colSpan={5}>
                     No assignments found. Create the first assignment to begin planning.
                   </td>
                 </tr>
               ) : (
                 assignments.map((assignment) => (
-                  <tr key={assignment.id} className="align-middle">
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-ink">{assignment.employee.name}</p>
-                      <p className="text-xs text-steel">{assignment.employee.employeeId}</p>
+                  <tr key={assignment.id} className="align-middle transition-colors hover:bg-blue-50/50">
+                    <td className="px-3 py-3 sm:px-4">
+                      <p className="font-semibold text-slate-900">{assignment.employee.name}</p>
+                      <p className="text-[10px] font-medium text-slate-500 sm:text-[11px]">{assignment.employee.empId ?? assignment.employee.employeeId ?? "-"}</p>
                     </td>
-                    <td className="px-4 py-3 text-steel">
-                      <p className="font-medium text-ink">{assignment.route.routeName}</p>
-                      <p className="text-xs text-steel">{assignment.route.routeCode}</p>
+                    <td className="px-3 py-3 sm:px-4">
+                      <p className="font-medium text-slate-700">{assignment.route.routeName}</p>
+                      <p className="text-[10px] font-medium text-slate-500 sm:text-[11px]">{assignment.route.routeCode}</p>
                     </td>
-                    <td className="px-4 py-3 text-steel">
-                      <p className="font-medium text-ink">{assignment.cab.cabNumber}</p>
-                      <p className="text-xs text-steel">{assignment.cab.registrationNumber}</p>
+                    <td className="px-3 py-3 sm:px-4">
+                      <p className="font-medium text-slate-700">{assignment.cab.cabNumber}</p>
+                      <p className="text-[10px] font-medium text-slate-500 sm:text-[11px]">{assignment.cab.registrationNumber}</p>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3 sm:px-4">
                       <span
-                        className={`rounded-full px-2 py-1 text-xs font-semibold ${
-                          assignment.isActive ? "bg-cargo/10 text-cargo" : "bg-red-50 text-red-700"
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ring-1 ring-inset sm:text-xs ${
+                          assignment.isActive
+                            ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                            : "bg-red-50 text-red-700 ring-red-200"
                         }`}
                       >
+                        <span className={`h-1.5 w-1.5 rounded-full ${assignment.isActive ? "bg-emerald-500" : "bg-red-500"}`} />
                         {assignment.isActive ? "Assigned" : "Inactive"}
                       </span>
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-2">
+                    <td className="px-3 py-3 sm:px-4">
+                      <div className="flex justify-end gap-1.5">
                         <button
-                          className="btn-secondary px-2"
+                          className="btn-secondary px-2 py-1.5"
                           onClick={() => {
                             setPageError(null);
                             setEditingAssignment(assignment);
                           }}
                           aria-label="Edit assignment"
                         >
-                          <Edit3 size={16} />
+                          <Edit3 size={15} />
                         </button>
                         <button
-                          className={assignment.isActive ? "btn-danger px-2" : "btn-secondary px-2"}
+                          className={assignment.isActive ? "btn-danger px-2 py-1.5" : "btn-secondary px-2 py-1.5"}
                           onClick={() => {
                             const confirmed = window.confirm(
                               assignment.isActive ? "Deactivate this assignment?" : "Activate this assignment?",
@@ -206,10 +237,10 @@ export const AssignmentManagementPage = () => {
                           }}
                           aria-label={assignment.isActive ? "Deactivate assignment" : "Activate assignment"}
                         >
-                          {assignment.isActive ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
+                          {assignment.isActive ? <ToggleRight size={15} /> : <ToggleLeft size={15} />}
                         </button>
                         <button
-                          className="btn-secondary px-2"
+                          className="btn-secondary px-2 py-1.5 text-red-600 hover:border-red-200 hover:bg-red-50"
                           onClick={() => {
                             const confirmed = window.confirm("Delete this assignment?");
                             if (confirmed) {
@@ -218,7 +249,7 @@ export const AssignmentManagementPage = () => {
                           }}
                           aria-label="Delete assignment"
                         >
-                          <X size={16} />
+                          <X size={15} />
                         </button>
                       </div>
                     </td>
@@ -229,23 +260,125 @@ export const AssignmentManagementPage = () => {
           </table>
         </div>
 
+        {/* Mobile cards */}
+        <div className="space-y-3 p-4 md:hidden">
+          {assignmentsQuery.isLoading ? (
+            <div className="flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm font-medium text-slate-600">
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
+              Loading assignments...
+            </div>
+          ) : assignments.length === 0 ? (
+            <div className="rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm font-medium text-slate-600">
+              No assignments found. Create the first assignment to begin planning.
+            </div>
+          ) : (
+            assignments.map((assignment) => (
+              <div
+                key={assignment.id}
+                className="relative overflow-hidden rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all duration-300 hover:border-blue-300 hover:shadow-md"
+              >
+                <div className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-blue-500 to-blue-600" />
+
+                <div className="pl-2">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="break-words text-sm font-bold text-slate-900">{assignment.employee.name}</p>
+                      <p className="mt-0.5 text-[11px] font-medium text-slate-500">{assignment.employee.empId ?? assignment.employee.employeeId ?? "-"}</p>
+                    </div>
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ring-1 ring-inset ${
+                        assignment.isActive
+                          ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                          : "bg-red-50 text-red-700 ring-red-200"
+                      }`}
+                    >
+                      <span className={`h-1.5 w-1.5 rounded-full ${assignment.isActive ? "bg-emerald-500" : "bg-red-500"}`} />
+                      {assignment.isActive ? "Assigned" : "Inactive"}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-[11px]">
+                    <div>
+                      <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Route</p>
+                      <p className="font-semibold text-slate-700 break-words">{assignment.route.routeName}</p>
+                      <p className="text-[10px] text-slate-400">{assignment.route.routeCode}</p>
+                    </div>
+                    <div>
+                      <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Cab</p>
+                      <p className="font-semibold text-slate-700">{assignment.cab.cabNumber}</p>
+                      <p className="text-[10px] text-slate-400">{assignment.cab.registrationNumber}</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button
+                      className="btn-secondary px-3 py-2 text-xs font-bold"
+                      onClick={() => {
+                        setPageError(null);
+                        setEditingAssignment(assignment);
+                      }}
+                    >
+                      <Edit3 size={14} />
+                      Edit
+                    </button>
+                    <button
+                      className={assignment.isActive ? "btn-danger px-3 py-2 text-xs font-bold" : "btn-secondary px-3 py-2 text-xs font-bold"}
+                      onClick={() => {
+                        const confirmed = window.confirm(
+                          assignment.isActive ? "Deactivate this assignment?" : "Activate this assignment?",
+                        );
+                        if (confirmed) {
+                          updateMutation.mutate({
+                            id: assignment.id,
+                            payload: { isActive: !assignment.isActive },
+                          });
+                        }
+                      }}
+                    >
+                      {assignment.isActive ? <ToggleRight size={14} /> : <ToggleLeft size={14} />}
+                      {assignment.isActive ? "Deactivate" : "Activate"}
+                    </button>
+                    <button
+                      className="btn-secondary px-3 py-2 text-xs font-bold text-red-600"
+                      onClick={() => {
+                        const confirmed = window.confirm("Delete this assignment?");
+                        if (confirmed) {
+                          deleteMutation.mutate(assignment.id);
+                        }
+                      }}
+                    >
+                      <X size={14} />
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
         {assignmentsQuery.error ? (
-          <div className="border-t border-line bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div className="border-t border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">
             Could not load assignments. Check your token and API connection.
           </div>
         ) : null}
       </div>
 
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-steel">
+      {/* Pagination card */}
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <p className="rounded-full bg-blue-100 px-3 py-1 text-center text-xs font-bold text-blue-700 ring-1 ring-inset ring-blue-200 sm:text-sm">
           Page {assignmentsQuery.data?.pagination.page ?? 1} of {totalPages}
         </p>
-        <div className="flex items-center gap-2">
-          <button className="btn-secondary px-3 py-2" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1}>
+        <div className="flex items-center justify-center gap-2 sm:justify-end">
+          <button
+            className="btn-secondary px-3 py-2 text-xs font-semibold sm:text-sm"
+            onClick={() => setPage((current) => Math.max(1, current - 1))}
+            disabled={page <= 1}
+          >
             Prev
           </button>
           <button
-            className="btn-secondary px-3 py-2"
+            className="btn-secondary px-3 py-2 text-xs font-semibold sm:text-sm"
             onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
             disabled={page >= totalPages}
           >

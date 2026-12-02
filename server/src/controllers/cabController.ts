@@ -29,3 +29,12 @@ export const updateCabStatus = asyncHandler(async (req: Request, res: Response) 
   const cab = await cabService.updateCabStatus(getIdParam(req), req.body.isActive);
   res.json({ success: true, data: { cab } });
 });
+
+export const deleteCab = asyncHandler(async (req: Request, res: Response) => {
+  await cabService.deleteCab(getIdParam(req));
+
+  res.json({
+    success: true,
+    message: "Cab deleted successfully.",
+  });
+});

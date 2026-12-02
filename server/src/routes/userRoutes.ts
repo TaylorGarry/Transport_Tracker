@@ -5,7 +5,7 @@ import { requireAuth, requirePermission, requireRole } from "../middlewares/auth
 import { validate } from "../middlewares/validate";
 import { objectIdSchema } from "../validators/common";
 import {
-  createUserSchemaWithEmployeeId,
+  createUserSchema,
   listUsersQuerySchema,
   updatePermissionsSchema,
   updateStatusSchema,
@@ -17,6 +17,12 @@ export const userRoutes = Router();
 userRoutes.use(requireAuth);
 
 userRoutes.get(
+  "/summary",
+  requireRole(ROLES.SUPER_ADMIN),
+  userController.userSummary,
+);
+
+userRoutes.get(
   "/",
   requireRole(ROLES.SUPER_ADMIN),
   validate({ query: listUsersQuerySchema }),
@@ -25,7 +31,7 @@ userRoutes.get(
 userRoutes.post(
   "/",
   requireRole(ROLES.SUPER_ADMIN),
-  validate({ body: createUserSchemaWithEmployeeId }),
+  validate({ body: createUserSchema }),
   userController.createUser,
 );
 userRoutes.get(

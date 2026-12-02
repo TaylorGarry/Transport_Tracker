@@ -1,31 +1,50 @@
+
 import type { Request, Response } from "express";
 import * as employeeService from "../services/employeeService";
 import { asyncHandler } from "../utils/asyncHandler";
-import type { ListEmployeesQuery } from "../validators/employeeSchemas";
+import { listTaskManagerEmployeesQuerySchema } from "../validators/employeeSchemas";
 
 const getIdParam = (req: Request): string => req.params.id as string;
 
-export const listEmployees = asyncHandler(async (req: Request, res: Response) => {
-  const data = await employeeService.listEmployees(req.query as unknown as ListEmployeesQuery);
-  res.json({ success: true, data });
-});
+export const listTaskManagerEmployeesController = asyncHandler(
+  async (req: Request, res: Response) => {
+    const query = listTaskManagerEmployeesQuerySchema.parse(req.query);
+    const result = await employeeService.listTaskManagerEmployees(query);
 
-export const getEmployee = asyncHandler(async (req: Request, res: Response) => {
-  const employee = await employeeService.getEmployeeById(getIdParam(req));
-  res.json({ success: true, data: { employee } });
-});
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  }
+);
 
-export const createEmployee = asyncHandler(async (req: Request, res: Response) => {
-  const employee = await employeeService.createEmployee(req.body);
-  res.status(201).json({ success: true, data: { employee } });
-});
+export const getTaskManagerEmployeeController = asyncHandler(
+  async (req: Request, res: Response) => {
+    const employee = await employeeService.getTaskManagerEmployeeById(getIdParam(req));
 
-export const updateEmployee = asyncHandler(async (req: Request, res: Response) => {
-  const employee = await employeeService.updateEmployee(getIdParam(req), req.body);
-  res.json({ success: true, data: { employee } });
-});
+    res.status(200).json({
+      success: true,
+      data: { employee },
+    });
+  }
+);
 
-export const updateEmployeeStatus = asyncHandler(async (req: Request, res: Response) => {
-  const employee = await employeeService.updateEmployeeStatus(getIdParam(req), req.body.isActive);
-  res.json({ success: true, data: { employee } });
+export const getTaskManagerEmployeeSummaryController = asyncHandler(
+  async (_req: Request, res: Response) => {
+    const summary = await employeeService.getTaskManagerEmployeeSummary();
+
+    res.status(200).json({
+      success: true,
+      data: summary,
+    });
+  }
+);
+
+export const getMyTaskManagerProfileController = asyncHandler(async (req: Request, res: Response) => {
+  if (req.user?.source !== "taskManager") {
+    res.status(404).json({ success: false, message: "Employee profile not found.", code: "EMPLOYEE_NOT_FOUND" });
+    return;
+  }
+  const employee = await employeeService.getMyTaskManagerProfile(req.user.id);
+  res.status(200).json({ success: true, data: { employee } });
 });

@@ -1,56 +1,38 @@
+
 import { Router } from "express";
-import { PERMISSIONS, ROLES } from "../constants/access";
-import * as employeeController from "../controllers/employeeController";
-import { requireAuth, requirePermission, requireRole } from "../middlewares/auth";
-import { validate } from "../middlewares/validate";
-import { objectIdSchema } from "../validators/common";
+
 import {
-  createEmployeeSchema,
-  listEmployeesQuerySchema,
-  updateEmployeeSchema,
-  updateEmployeeStatusSchema,
-} from "../validators/employeeSchemas";
+  getTaskManagerEmployeeController,
+  getTaskManagerEmployeeSummaryController,
+  listTaskManagerEmployeesController,
+  getMyTaskManagerProfileController,
+} from "../controllers/employeeController";
+
+import { PERMISSIONS, ROLES } from "../constants/access";
+
+import {
+  requireAuth,
+  requirePermission,
+  requireRole,
+} from "../middlewares/auth";
 
 export const employeeRoutes = Router();
 
+// Authentication is required for every employee endpoint.
 employeeRoutes.use(requireAuth);
+employeeRoutes.get("/me", getMyTaskManagerProfileController);
 
-employeeRoutes.get(
-  "/",
+// Restrict employee data access to authorized transport administrators.
+employeeRoutes.use(
   requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
-  requirePermission(PERMISSIONS.MANAGE_EMPLOYEES),
-  validate({ query: listEmployeesQuerySchema }),
-  employeeController.listEmployees,
+  requirePermission(PERMISSIONS.MANAGE_EMPLOYEES)
 );
 
-employeeRoutes.post(
-  "/",
-  requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
-  requirePermission(PERMISSIONS.MANAGE_EMPLOYEES),
-  validate({ body: createEmployeeSchema }),
-  employeeController.createEmployee,
-);
+// GET /employees
+employeeRoutes.get("/", listTaskManagerEmployeesController);
 
-employeeRoutes.get(
-  "/:id",
-  requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
-  requirePermission(PERMISSIONS.MANAGE_EMPLOYEES),
-  validate({ params: objectIdSchema }),
-  employeeController.getEmployee,
-);
+// GET /employees/summary
+employeeRoutes.get("/summary", getTaskManagerEmployeeSummaryController);
 
-employeeRoutes.patch(
-  "/:id",
-  requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
-  requirePermission(PERMISSIONS.MANAGE_EMPLOYEES),
-  validate({ params: objectIdSchema, body: updateEmployeeSchema }),
-  employeeController.updateEmployee,
-);
-
-employeeRoutes.patch(
-  "/:id/status",
-  requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
-  requirePermission(PERMISSIONS.MANAGE_EMPLOYEES),
-  validate({ params: objectIdSchema, body: updateEmployeeStatusSchema }),
-  employeeController.updateEmployeeStatus,
-);
+// GET /employees/:id
+employeeRoutes.get("/:id", getTaskManagerEmployeeController);

@@ -9,6 +9,7 @@ import {
   Users,
   BarChart3,
   MapPin,
+  ArrowRight,
 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -72,9 +73,8 @@ export const LoginPage = () => {
   });
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#f4f8ff]">
+    <main className="min-h-screen overflow-hidden bg-gradient-to-br from-[#f4f8ff] via-[#eef5ff] to-[#f4f8ff]">
 
-      {/* Changed to equal 1fr 1fr for both containers */}
       <div className="relative grid min-h-screen lg:grid-cols-2">
 
         {/* =========================================================
@@ -83,18 +83,20 @@ export const LoginPage = () => {
 
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
 
-          <div className="absolute -left-40 -top-40 h-[500px] w-[500px] rounded-full bg-[#dbeafe]" />
+          <div className="absolute -left-40 -top-40 h-[500px] w-[500px] rounded-full bg-[#dbeafe]/80 blur-2xl" />
 
-          <div className="absolute left-[35%] top-[15%] h-[350px] w-[350px] rounded-full bg-[#bfdbfe]/40 blur-3xl" />
+          <div className="absolute left-[35%] top-[15%] h-[350px] w-[350px] rounded-full bg-[#bfdbfe]/30 blur-3xl" />
 
-          <div className="absolute bottom-[-180px] left-[-80px] h-[450px] w-[700px] rounded-[50%] bg-[#dbeafe]/70" />
+          <div className="absolute bottom-[-180px] left-[-80px] h-[450px] w-[700px] rounded-[50%] bg-[#dbeafe]/60 blur-2xl" />
 
-          <div className="absolute right-[-150px] top-[-120px] h-[420px] w-[420px] rounded-full bg-[#e0edff]" />
+          <div className="absolute right-[-150px] top-[-120px] h-[420px] w-[420px] rounded-full bg-[#e0edff]/80 blur-2xl" />
+
+          <div className="absolute right-[20%] bottom-[10%] h-[300px] w-[300px] rounded-full bg-[#93c5fd]/15 blur-3xl" />
 
         </div>
 
         {/* =========================================================
-            LEFT SIDE
+            LEFT SIDE — Hero / Branding
         ========================================================= */}
 
         <section className="relative hidden min-h-screen flex-col px-6 py-8 sm:px-10 lg:flex lg:px-12 xl:px-16">
@@ -102,7 +104,7 @@ export const LoginPage = () => {
           {/* Top Branding */}
           <div className="flex items-center gap-3">
 
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#2563eb] text-white shadow-[0_8px_20px_rgba(37,99,235,0.25)]">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#2563eb] to-[#1d4ed8] text-white shadow-[0_8px_20px_rgba(37,99,235,0.28)]">
               <Truck size={22} strokeWidth={2.2} />
             </div>
 
@@ -118,7 +120,7 @@ export const LoginPage = () => {
 
           </div>
 
-          {/* Main Left Content - Made smaller */}
+          {/* Main Left Content */}
           <div className="relative flex flex-1 items-center">
 
             <div className="w-full max-w-3xl">
@@ -131,28 +133,25 @@ export const LoginPage = () => {
                 Better Operations
               </div>
 
-              {/* Heading - Smaller */}
+              {/* Heading */}
               <h1 className="max-w-lg text-2xl font-extrabold leading-[1.15] tracking-tight text-[#173b73] sm:text-3xl lg:text-4xl">
 
                 Secure access for daily
 
-                <span className="block text-[#2563eb]">
+                <span className="block bg-gradient-to-r from-[#2563eb] to-[#3b82f6] bg-clip-text text-transparent">
                   transport operations
                 </span>
 
               </h1>
 
-              {/* Description - Smaller */}
-              {/* <p className="mt-4 max-w-sm text-xs leading-5 text-[#587293] sm:text-sm">
-                Manage users, roles, permissions, and authenticated
-                dashboards for managers, drivers, and employees.
-              </p> */}
-
               {/* =====================================================
-                  TRANSPORT ILLUSTRATION - Smaller
+                  TRANSPORT ILLUSTRATION — polished
               ===================================================== */}
 
-              <div className="relative mt-6 h-[160px] w-full max-w-[440px] overflow-hidden rounded-[100px_100px_60px_60px] bg-gradient-to-br from-[#dbeafe] via-[#bfdbfe] to-[#93c5fd]/60">
+              <div className="relative mt-6 h-[180px] w-full max-w-[440px] overflow-hidden rounded-[100px_100px_60px_60px] bg-gradient-to-br from-[#dbeafe] via-[#bfdbfe] to-[#93c5fd]/60 shadow-[0_20px_40px_rgba(37,99,235,0.10)]">
+
+                {/* Sun/Glow */}
+                <div className="absolute right-10 top-6 h-16 w-16 rounded-full bg-white/40 blur-xl" />
 
                 {/* City Buildings */}
                 <div className="absolute bottom-10 left-4 flex items-end gap-1.5 opacity-40">
@@ -161,7 +160,7 @@ export const LoginPage = () => {
                   <div className="h-20 w-7 rounded-t bg-[#8eb4e4]" />
                   <div className="h-11 w-5 rounded-t bg-[#9fc2ed]" />
                   <div className="h-16 w-6 rounded-t bg-[#82aae0]" />
-                  <div className="h-22 w-8 rounded-t bg-[#8db4e5]" />
+                  <div className="h-[88px] w-8 rounded-t bg-[#8db4e5]" />
                   <div className="h-14 w-5 rounded-t bg-[#a6c7ef]" />
 
                 </div>
@@ -172,7 +171,7 @@ export const LoginPage = () => {
                   <MapPin
                     size={26}
                     fill="#2563eb"
-                    className="text-[#2563eb]"
+                    className="text-[#2563eb] drop-shadow-md"
                   />
 
                   <div className="mt-1 h-6 border-l-2 border-dashed border-[#2563eb]/60" />
@@ -180,7 +179,7 @@ export const LoginPage = () => {
                 </div>
 
                 {/* Road */}
-                <div className="absolute bottom-0 left-0 right-0 h-[55px] bg-[#8db8ec]/80">
+                <div className="absolute bottom-0 left-0 right-0 h-[55px] bg-gradient-to-b from-[#8db8ec]/90 to-[#7aa5db]/90">
 
                   <div className="absolute left-0 right-0 top-6 flex justify-center gap-8">
 
@@ -193,13 +192,13 @@ export const LoginPage = () => {
 
                 </div>
 
-                {/* Truck - Smaller */}
+                {/* Truck */}
                 <div className="absolute bottom-[32px] left-[38%] flex items-center">
 
                   <div className="relative flex h-[55px] w-[175px] items-center">
 
                     {/* Truck Body */}
-                    <div className="absolute left-0 top-1.5 h-8 w-[110px] rounded-md rounded-r-none bg-[#2563eb] shadow-lg">
+                    <div className="absolute left-0 top-1.5 h-8 w-[110px] rounded-md rounded-r-none bg-gradient-to-br from-[#2563eb] to-[#1d4ed8] shadow-lg">
 
                       <div className="absolute inset-x-2 top-2 h-0.5 rounded-full bg-white/20" />
 
@@ -223,11 +222,11 @@ export const LoginPage = () => {
                     {/* Wheels */}
                     <div className="absolute bottom-0 left-6 flex gap-20">
 
-                      <div className="flex h-5 w-5 items-center justify-center rounded-full bg-[#243b5b] border-3 border-white">
+                      <div className="flex h-5 w-5 items-center justify-center rounded-full border-[3px] border-white bg-[#243b5b]">
                         <div className="h-1.5 w-1.5 rounded-full bg-[#9bb6d9]" />
                       </div>
 
-                      <div className="flex h-5 w-5 items-center justify-center rounded-full bg-[#243b5b] border-3 border-white">
+                      <div className="flex h-5 w-5 items-center justify-center rounded-full border-[3px] border-white bg-[#243b5b]">
                         <div className="h-1.5 w-1.5 rounded-full bg-[#9bb6d9]" />
                       </div>
 
@@ -252,7 +251,7 @@ export const LoginPage = () => {
               </div>
 
               {/* =====================================================
-                  FEATURE CARDS - Smaller
+                  FEATURE CARDS
               ===================================================== */}
 
               <div className="mt-6 grid max-w-md grid-cols-2 gap-2 sm:grid-cols-4">
@@ -260,7 +259,7 @@ export const LoginPage = () => {
                 {/* User Management */}
                 <div className="group">
 
-                  <div className="mb-1.5 flex h-8 w-8 items-center justify-center rounded-lg bg-[#dbeafe] text-[#2563eb] transition group-hover:bg-[#2563eb] group-hover:text-white">
+                  <div className="mb-1.5 flex h-8 w-8 items-center justify-center rounded-lg bg-[#dbeafe] text-[#2563eb] transition-colors group-hover:bg-[#2563eb] group-hover:text-white">
                     <Users size={15} />
                   </div>
 
@@ -277,7 +276,7 @@ export const LoginPage = () => {
                 {/* Role Access */}
                 <div className="group">
 
-                  <div className="mb-1.5 flex h-8 w-8 items-center justify-center rounded-lg bg-[#dbeafe] text-[#2563eb] transition group-hover:bg-[#2563eb] group-hover:text-white">
+                  <div className="mb-1.5 flex h-8 w-8 items-center justify-center rounded-lg bg-[#dbeafe] text-[#2563eb] transition-colors group-hover:bg-[#2563eb] group-hover:text-white">
                     <ShieldCheck size={15} />
                   </div>
 
@@ -294,7 +293,7 @@ export const LoginPage = () => {
                 {/* Fleet */}
                 <div className="group">
 
-                  <div className="mb-1.5 flex h-8 w-8 items-center justify-center rounded-lg bg-[#dbeafe] text-[#2563eb] transition group-hover:bg-[#2563eb] group-hover:text-white">
+                  <div className="mb-1.5 flex h-8 w-8 items-center justify-center rounded-lg bg-[#dbeafe] text-[#2563eb] transition-colors group-hover:bg-[#2563eb] group-hover:text-white">
                     <Truck size={15} />
                   </div>
 
@@ -311,7 +310,7 @@ export const LoginPage = () => {
                 {/* Analytics */}
                 <div className="group">
 
-                  <div className="mb-1.5 flex h-8 w-8 items-center justify-center rounded-lg bg-[#dbeafe] text-[#2563eb] transition group-hover:bg-[#2563eb] group-hover:text-white">
+                  <div className="mb-1.5 flex h-8 w-8 items-center justify-center rounded-lg bg-[#dbeafe] text-[#2563eb] transition-colors group-hover:bg-[#2563eb] group-hover:text-white">
                     <BarChart3 size={15} />
                   </div>
 
@@ -339,22 +338,13 @@ export const LoginPage = () => {
 
         <section className="relative flex min-h-[100svh] items-center justify-center px-4 py-5 sm:px-8 sm:py-10 lg:px-12">
 
-          {/* Top Right Branding */}
-          <div className="absolute right-8 top-8 hidden items-center gap-2 text-xs font-medium text-[#60799d] sm:flex lg:right-12">
-
-            <span className="h-0.5 w-6 rounded-full bg-[#2563eb]" />
-
-            Transport Management System
-
-          </div>
-
-          {/* Login Card - Longer, more padding, shifted left */}
+          {/* Login Card */}
           <div className="relative w-full max-w-[560px] lg:-ml-24">
 
-            <div className="rounded-xl border border-[#cfe0f5] bg-white px-5 py-6 shadow-[0_20px_60px_rgba(37,99,235,0.10)] sm:px-12 sm:py-14">
+            <div className="rounded-2xl border border-[#cfe0f5] bg-white/95 px-5 py-6 shadow-[0_24px_70px_rgba(37,99,235,0.12)] backdrop-blur-sm sm:px-12 sm:py-14">
 
               {/* Lock Icon */}
-              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-[#2563eb] text-white shadow-[0_8px_20px_rgba(37,99,235,0.25)] sm:mb-6 sm:h-14 sm:w-14">
+              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-[#2563eb] to-[#1d4ed8] text-white shadow-[0_8px_20px_rgba(37,99,235,0.28)] sm:mb-6 sm:h-14 sm:w-14">
                 <LockKeyhole size={25} strokeWidth={2} />
               </div>
 
@@ -391,7 +381,7 @@ export const LoginPage = () => {
 
                     <Mail
                       size={18}
-                      className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6f89aa]"
+                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#6f89aa]"
                     />
 
                     <input
@@ -421,9 +411,11 @@ export const LoginPage = () => {
 
                   </div>
 
-                  <p className="mt-1 text-xs text-red-600">
-                    {form.formState.errors.identifier?.message}
-                  </p>
+                  {form.formState.errors.identifier?.message ? (
+                    <p className="mt-1 text-xs font-medium text-red-600">
+                      {form.formState.errors.identifier.message}
+                    </p>
+                  ) : null}
 
                 </div>
 
@@ -441,7 +433,7 @@ export const LoginPage = () => {
 
                     <LockKeyhole
                       size={18}
-                      className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6f89aa]"
+                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#6f89aa]"
                     />
 
                     <input
@@ -505,15 +497,17 @@ export const LoginPage = () => {
 
                   </div>
 
-                  <p className="mt-1 text-xs text-red-600">
-                    {form.formState.errors.password?.message}
-                  </p>
+                  {form.formState.errors.password?.message ? (
+                    <p className="mt-1 text-xs font-medium text-red-600">
+                      {form.formState.errors.password.message}
+                    </p>
+                  ) : null}
 
                 </div>
 
                 {/* Server Error */}
                 {serverError ? (
-                  <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+                  <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-medium text-red-700">
                     {serverError}
                   </div>
                 ) : null}
@@ -527,20 +521,24 @@ export const LoginPage = () => {
                     w-full
                     items-center
                     justify-center
-                    gap-3
+                    gap-2
                     rounded-lg
-                    bg-[#2563eb]
+                    bg-gradient-to-r
+                    from-[#2563eb]
+                    to-[#1d4ed8]
                     px-4
                     text-sm
                     font-bold
                     text-white
-                    shadow-[0_8px_20px_rgba(37,99,235,0.20)]
+                    shadow-[0_8px_20px_rgba(37,99,235,0.22)]
                     transition-all
-                    hover:bg-[#1d4ed8]
-                    hover:shadow-[0_10px_25px_rgba(37,99,235,0.28)]
+                    hover:from-[#1d4ed8]
+                    hover:to-[#1e40af]
+                    hover:shadow-[0_10px_28px_rgba(37,99,235,0.32)]
                     focus:outline-none
                     focus:ring-4
                     focus:ring-[#2563eb]/20
+                    active:scale-[0.99]
                     disabled:cursor-not-allowed
                     disabled:opacity-60
                   "
@@ -552,9 +550,10 @@ export const LoginPage = () => {
                     : "Login"}
 
                   {!form.formState.isSubmitting && (
-                    <span className="text-lg transition-transform group-hover:translate-x-1">
-                      →
-                    </span>
+                    <ArrowRight
+                      size={16}
+                      className="transition-transform group-hover:translate-x-1"
+                    />
                   )}
                 </button>
 
@@ -563,7 +562,7 @@ export const LoginPage = () => {
               {/* Security Note */}
               <div className="mt-6 flex items-center justify-center gap-2 text-center text-[11px] text-[#8295af] sm:mt-8 sm:text-xs">
 
-                <ShieldCheck size={14} className="text-[#2563eb]" />
+                <ShieldCheck size={14} className="shrink-0 text-[#2563eb]" />
 
                 Secure access to your transport operations
 

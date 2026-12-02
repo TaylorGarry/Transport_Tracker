@@ -116,3 +116,13 @@ export const updateCabStatus = async (id: string, isActive: boolean) => {
   await cab.save();
   return cab.toCab();
 };
+
+export const deleteCab = async (id: string) => {
+  const deletedCab = await Cab.findByIdAndDelete(id);
+
+  if (!deletedCab) {
+    throw new Error("Cab not found.");
+  }
+
+  return deletedCab;
+};

@@ -31,7 +31,6 @@ const employeeAssignmentSchema = new Schema<EmployeeAssignmentAttrs, EmployeeAss
   {
     employee: {
       type: Schema.Types.ObjectId,
-      ref: "Employee",
       required: true,
       unique: true,
       index: true,

@@ -1,5 +1,5 @@
 import { apiClient } from "../../api/client";
-import type { AuthUser, PaginatedDrivers } from "../../types/api";
+import type { AuthUser, DriverSummary, PaginatedDrivers } from "../../types/api";
 
 export interface ListDriversParams {
   search?: string;
@@ -9,7 +9,7 @@ export interface ListDriversParams {
 }
 
 export interface DriverPayload {
-  vehicleNumber?: string;
+  cabId: string;
   name: string;
   email: string;
   phone?: string;
@@ -32,6 +32,9 @@ const toQueryString = (params: ListDriversParams) => {
 export const driversApi = {
   list(params: ListDriversParams) {
     return apiClient<PaginatedDrivers>(`/drivers${toQueryString(params)}`);
+  },
+  summary() {
+    return apiClient<DriverSummary>("/drivers/summary");
   },
   get(id: string) {
     return apiClient<{ driver: AuthUser }>(`/drivers/${id}`);

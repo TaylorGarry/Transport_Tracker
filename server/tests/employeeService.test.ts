@@ -1,203 +1,143 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PERMISSIONS, ROLES } from "../src/constants/access";
-import { Employee } from "../src/models/Employee";
 import { requirePermission } from "../src/middlewares/auth";
 import { ApiError } from "../src/utils/apiError";
 import {
-  buildEmployeeFilter,
-  createEmployee,
-  getEmployeeById,
-  listEmployees,
-  updateEmployee,
-  updateEmployeeStatus,
+  ensureTaskManagerEmployee,
+  getTaskManagerEmployeeByIdentifiers,
+  getTaskManagerEmployeesByIds,
 } from "../src/services/employeeService";
 
-const createEmployeeDoc = (overrides: Record<string, unknown> = {}) =>
-  ({
-    _id: "507f1f77bcf86cd799439011",
-    employeeId: "EMP001",
-    pseudoName: "JDOE01",
-    name: "John Doe",
-    email: "john@example.com",
-    phone: "9876543210",
-    department: "Operations",
-    designation: "Coordinator",
-    isActive: true,
-    createdAt: new Date("2026-01-01T00:00:00.000Z"),
-    updatedAt: new Date("2026-01-02T00:00:00.000Z"),
-    toEmployee() {
-      return {
-        id: String(this._id),
-        employeeId: String(this.employeeId),
-        pseudoName: String(this.pseudoName),
-        name: String(this.name),
-        email: String(this.email),
-        phone: this.phone as string | undefined,
-        department: this.department as string | undefined,
-        designation: this.designation as string | undefined,
-        isActive: Boolean(this.isActive),
-        createdAt: this.createdAt as Date | undefined,
-        updatedAt: this.updatedAt as Date | undefined,
-      };
-    },
-    save: async () => undefined,
-    ...overrides,
-  }) as any;
-
-const restore = (key: keyof typeof Employee, value: unknown) => {
-  (Employee as any)[key] = value;
+const taskManagerModelModule = require("../src/models/TaskManagerUser") as {
+  getTaskManagerUserModel: () => unknown;
 };
 
-test("buildEmployeeFilter applies search and status filters", () => {
-  const filter = buildEmployeeFilter({
-    search: "EMP(001)",
-    status: "active",
-    page: 1,
-    limit: 20,
-  });
-
-  assert.equal(filter.isActive, true);
-  assert.ok(Array.isArray(filter.$or));
-  const searchClause = (filter.$or as Array<Record<string, unknown>>)[0];
-  assert.ok(searchClause.employeeId instanceof RegExp);
-  assert.equal((searchClause.employeeId as RegExp).source, "EMP\\(001\\)");
-});
-
-test("createEmployee lowercases email and trims optional fields", async () => {
-  const originalCreate = Employee.create;
-  restore("create", async () => createEmployeeDoc());
+const withTaskManagerUsers = async (
+  users: Array<Record<string, unknown>>,
+  callback: () => Promise<void>,
+) => {
+  const originalGetModel = taskManagerModelModule.getTaskManagerUserModel;
+  taskManagerModelModule.getTaskManagerUserModel = (() => ({
+    find(filter: Record<string, any>) {
+      return {
+        select() {
+          return this;
+        },
+        async lean() {
+          const allowedTypes = filter.accountType.$in as string[];
+          const ids = filter._id.$in as string[];
+          return users.filter(
+            (user) =>
+              ids.includes(String(user._id)) &&
+              allowedTypes.includes(String(user.accountType)),
+          );
+        },
+      };
+    },
+  })) as any;
 
   try {
-    const employee = await createEmployee({
-      employeeId: " EMP001 ",
-      pseudoName: " JDOE01 ",
-      name: " John Doe ",
-      email: " JOHN@EXAMPLE.COM ",
-      phone: " 9876543210 ",
-      department: " Operations ",
-      designation: " Coordinator ",
+    await callback();
+  } finally {
+    taskManagerModelModule.getTaskManagerUserModel = originalGetModel;
+  }
+};
+
+test("TaskManager employee lookup returns only allowlisted profile fields", async () => {
+  const id = "507f1f77bcf86cd799439011";
+  await withTaskManagerUsers(
+    [{
+      _id: id,
+      accountType: "employee",
       isActive: true,
-    });
+      empId: "EMP001",
+      username: "jdoe",
+      realName: "John Doe",
+      password: "must-not-be-returned",
+      passwordHash: "must-not-be-returned",
+      employmentType: "experienced",
+      emergencyContactNumber: "must-not-be-returned",
+      docsStatus: "Pending",
+      reportingManager: "must-not-be-returned",
+      accountDetails: { aadhaarNumber: "must-not-be-returned" },
+      bloodGroup: "B+",
+    }],
+    async () => {
+      const employees = await getTaskManagerEmployeesByIds([id]);
+      const employee = employees.get(id);
 
-    assert.equal(employee.employeeId, "EMP001");
-    assert.equal(employee.pseudoName, "JDOE01");
-    assert.equal(employee.email, "john@example.com");
-    assert.equal(employee.phone, "9876543210");
-    assert.equal(employee.department, "Operations");
-    assert.equal(employee.designation, "Coordinator");
-  } finally {
-    restore("create", originalCreate);
-  }
-});
-
-test("createEmployee rejects duplicate employee IDs", async () => {
-  const originalCreate = Employee.create;
-  restore("create", async () => {
-    throw { code: 11000, keyValue: { employeeId: "EMP001" } };
-  });
-
-  try {
-    await assert.rejects(
-      () =>
-        createEmployee({
-          employeeId: "EMP001",
-          pseudoName: "JDOE01",
-          name: "John Doe",
-          email: "john@example.com",
-          isActive: true,
-        }),
-      (error: unknown) => error instanceof ApiError && error.code === "EMPLOYEE_ID_ALREADY_EXISTS",
-    );
-  } finally {
-    restore("create", originalCreate);
-  }
-});
-
-test("listEmployees returns paginated results", async () => {
-  const originalFind = Employee.find;
-  const originalCountDocuments = Employee.countDocuments;
-  const doc = createEmployeeDoc();
-
-  restore("find", () => ({
-    sort() {
-      return this;
+      assert.equal(employee?.name, "John Doe");
+      assert.equal(employee?.employeeId, "EMP001");
+      assert.equal(employee?.email, undefined);
+      assert.equal(employee?.bloodGroup, "B+");
+      assert.equal("password" in (employee ?? {}), false);
+      assert.equal("passwordHash" in (employee ?? {}), false);
+      assert.equal("employmentType" in (employee ?? {}), false);
+      assert.equal("emergencyContactNumber" in (employee ?? {}), false);
+      assert.equal("docsStatus" in (employee ?? {}), false);
+      assert.equal("reportingManager" in (employee ?? {}), false);
+      assert.equal("accountDetails" in (employee ?? {}), false);
     },
-    skip() {
-      return this;
+  );
+});
+
+test("TaskManager employee validation rejects inactive employees", async () => {
+  const id = "507f1f77bcf86cd799439011";
+  await withTaskManagerUsers(
+    [{ _id: id, accountType: "employee", isActive: false, username: "jdoe" }],
+    async () => {
+      await assert.rejects(
+        () => ensureTaskManagerEmployee(id),
+        (error: unknown) => error instanceof ApiError && error.code === "EMPLOYEE_INACTIVE",
+      );
     },
-    limit: async () => [doc],
-  }));
-  restore("countDocuments", async () => 1);
-
-  try {
-    const result = await listEmployees({
-      search: "John",
-      status: "active",
-      page: 2,
-      limit: 10,
-    });
-
-    assert.equal(result.items.length, 1);
-    assert.equal(result.pagination.page, 2);
-    assert.equal(result.pagination.limit, 10);
-    assert.equal(result.pagination.total, 1);
-    assert.equal(result.pagination.pages, 1);
-    assert.equal(result.items[0].name, "John Doe");
-  } finally {
-    restore("find", originalFind);
-    restore("countDocuments", originalCountDocuments);
-  }
+  );
 });
 
-test("getEmployeeById throws when employee is missing", async () => {
-  const originalFindById = Employee.findById;
-  restore("findById", async () => null);
-
-  try {
-    await assert.rejects(
-      () => getEmployeeById("507f1f77bcf86cd799439011"),
-      (error: unknown) => error instanceof ApiError && error.code === "EMPLOYEE_NOT_FOUND",
-    );
-  } finally {
-    restore("findById", originalFindById);
-  }
+test("TaskManager employee validation rejects IDs that are not ObjectIds", async () => {
+  await assert.rejects(
+    () => ensureTaskManagerEmployee("not-an-object-id"),
+    (error: unknown) => error instanceof ApiError && error.code === "INVALID_EMPLOYEE_ID",
+  );
 });
 
-test("updateEmployeeStatus persists activation changes", async () => {
-  const originalFindById = Employee.findById;
-  const doc = createEmployeeDoc({ isActive: false });
-  restore("findById", async () => doc);
-
-  try {
-    const employee = await updateEmployeeStatus("507f1f77bcf86cd799439011", true);
-
-    assert.equal(employee.isActive, true);
-    assert.equal(doc.isActive, true);
-  } finally {
-    restore("findById", originalFindById);
-  }
-});
-
-test("updateEmployee rejects duplicate pseudo names", async () => {
-  const originalFindById = Employee.findById;
-  const doc = createEmployeeDoc({
-    save: async () => {
-      throw { code: 11000, keyValue: { pseudoName: "JDOE01" } };
+test("TaskManager employee lookup supports email as an identity fallback", async () => {
+  const originalGetModel = taskManagerModelModule.getTaskManagerUserModel;
+  const user = {
+    _id: "507f1f77bcf86cd799439011",
+    accountType: "employee",
+    isActive: true,
+    personalEmailId: "john@example.com",
+    realName: "John Doe",
+  };
+  taskManagerModelModule.getTaskManagerUserModel = (() => ({
+    find(filter: Record<string, any>) {
+      return {
+        select() {
+          return this;
+        },
+        async lean() {
+          const matchesIdentifier = (filter.$or as Array<Record<string, { $in: RegExp[] }>>).some(
+            (condition) => {
+              const field = Object.keys(condition)[0];
+              return condition[field].$in.some((pattern) =>
+                pattern.test(String(user[field as keyof typeof user] ?? "")),
+              );
+            },
+          );
+          return matchesIdentifier ? [user] : [];
+        },
+      };
     },
-  });
-  restore("findById", async () => doc);
+  })) as any;
 
   try {
-    await assert.rejects(
-      () =>
-        updateEmployee("507f1f77bcf86cd799439011", {
-          pseudoName: "JDOE01",
-        }),
-      (error: unknown) => error instanceof ApiError && error.code === "PSEUDO_NAME_ALREADY_EXISTS",
-    );
+    const employee = await getTaskManagerEmployeeByIdentifiers(["john@example.com"]);
+    assert.equal(employee.id, user._id);
+    assert.equal(employee.personalEmailId, user.personalEmailId);
   } finally {
-    restore("findById", originalFindById);
+    taskManagerModelModule.getTaskManagerUserModel = originalGetModel;
   }
 });
 

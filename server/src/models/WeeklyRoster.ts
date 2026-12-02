@@ -16,7 +16,7 @@ export interface WeeklyRosterRecord {
   weekStartDate: Date;
   weekEndDate: Date;
   status: WeeklyRosterStatus;
-  createdBy: string;
+  createdBy: string | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -68,7 +68,9 @@ weeklyRosterSchema.methods.toRoster = function toRoster(): WeeklyRosterRecord {
     weekStartDate: this.weekStartDate,
     weekEndDate: this.weekEndDate,
     status: this.status,
-    createdBy: this.createdBy.toString(),
+    // `createdBy` is populated by roster listing. If its referenced user was
+    // removed, Mongoose returns null; keep the roster serializable in that case.
+    createdBy: this.createdBy ? this.createdBy.toString() : null,
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   };

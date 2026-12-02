@@ -7,6 +7,30 @@ export const ROLES = {
 
 export type Role = (typeof ROLES)[keyof typeof ROLES];
 
+export const normalizeLegacyRole = (value: unknown): Role | null => {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const normalized = value.trim().replace(/[\s_-]/g, "").toLowerCase();
+  switch (normalized) {
+    case "superadmin":
+      return ROLES.SUPER_ADMIN;
+    case "admin":
+    case "transportmanager":
+      return ROLES.TRANSPORT_MANAGER;
+    case "driver":
+      return ROLES.DRIVER;
+    case "employee":
+      return ROLES.EMPLOYEE;
+    default:
+      return null;
+  }
+};
+
+export const isLegacyAdminRole = (value: unknown): boolean =>
+  typeof value === "string" && value.trim().toLowerCase() === "admin";
+
 export const PERMISSIONS = {
   CREATE_DRIVER: "CREATE_DRIVER",
   EDIT_DRIVER: "EDIT_DRIVER",

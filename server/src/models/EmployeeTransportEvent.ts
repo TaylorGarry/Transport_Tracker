@@ -55,7 +55,7 @@ const employeeTransportEventSchema = new Schema<EmployeeTransportEventAttrs>(
     assignmentId: { type: Schema.Types.ObjectId, ref: "RosterAssignment", required: true, index: true },
     rosterId: { type: Schema.Types.ObjectId, ref: "WeeklyRoster", required: true, index: true },
     rosterDate: { type: Date, required: true, index: true },
-    employeeId: { type: Schema.Types.ObjectId, ref: "Employee", required: true, index: true },
+    employeeId: { type: Schema.Types.ObjectId, required: true, index: true },
     driverId: { type: Schema.Types.ObjectId, ref: "User", index: true },
     cabId: { type: Schema.Types.ObjectId, ref: "Cab", index: true },
     routeId: { type: Schema.Types.ObjectId, ref: "TransportRoute", index: true },

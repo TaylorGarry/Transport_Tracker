@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Cab } from "../src/models/Cab";
-import { Employee } from "../src/models/Employee";
 import { EmployeeAssignment } from "../src/models/EmployeeAssignment";
 import { TransportRoute } from "../src/models/TransportRoute";
 import { ApiError } from "../src/utils/apiError";
@@ -86,42 +85,10 @@ const createRouteDoc = (overrides: Record<string, unknown> = {}) =>
     ...overrides,
   }) as any;
 
-const createEmployeeDoc = (overrides: Record<string, unknown> = {}) =>
-  ({
-    _id: "emp-1",
-    employeeId: "EMP001",
-    pseudoName: "JDOE01",
-    name: "John Doe",
-    email: "john@example.com",
-    phone: "9999999999",
-    department: "Operations",
-    designation: "Coordinator",
-    isActive: true,
-    createdAt: new Date("2026-01-01T00:00:00.000Z"),
-    updatedAt: new Date("2026-01-02T00:00:00.000Z"),
-    toEmployee() {
-      return {
-        id: String(this._id),
-        employeeId: String(this.employeeId),
-        pseudoName: String(this.pseudoName),
-        name: String(this.name),
-        email: String(this.email),
-        phone: this.phone as string | undefined,
-        department: this.department as string | undefined,
-        designation: this.designation as string | undefined,
-        isActive: Boolean(this.isActive),
-        createdAt: this.createdAt as Date | undefined,
-        updatedAt: this.updatedAt as Date | undefined,
-      };
-    },
-    save: async () => undefined,
-    ...overrides,
-  }) as any;
-
 const createAssignmentDoc = (overrides: Record<string, unknown> = {}) =>
   ({
     _id: "assignment-1",
-    employee: createEmployeeDoc(),
+    employee: "507f1f77bcf86cd799439011",
     route: createRouteDoc(),
     cab: createCabDoc(),
     isActive: true,
@@ -137,6 +104,41 @@ const createAssignmentDoc = (overrides: Record<string, unknown> = {}) =>
 
 const restore = (target: object, key: string, value: unknown) => {
   (target as any)[key] = value;
+};
+
+const taskManagerUserModelModule = require("../src/models/TaskManagerUser") as {
+  getTaskManagerUserModel: () => unknown;
+};
+
+const withTaskManagerEmployee = async (callback: () => Promise<void>) => {
+  const originalGetModel = taskManagerUserModelModule.getTaskManagerUserModel;
+  taskManagerUserModelModule.getTaskManagerUserModel = (() => ({
+    find(filter: Record<string, any>) {
+      return {
+        select() {
+          return this;
+        },
+        async lean() {
+          const ids = filter._id.$in as string[];
+          return ids.includes("507f1f77bcf86cd799439011")
+            ? [{
+                _id: "507f1f77bcf86cd799439011",
+                accountType: "employee",
+                isActive: true,
+                empId: "EMP001",
+                realName: "John Doe",
+              }]
+            : [];
+        },
+      };
+    },
+  })) as any;
+
+  try {
+    await callback();
+  } finally {
+    taskManagerUserModelModule.getTaskManagerUserModel = originalGetModel;
+  }
 };
 
 test("buildCabFilter applies search and status filters", () => {
@@ -229,31 +231,30 @@ test("createRoute trims and stores pickup locations", async () => {
 });
 
 test("createAssignment blocks cab capacity overflow", async () => {
-  const originalEmployeeFindById = Employee.findById;
   const originalRouteFindById = TransportRoute.findById;
   const originalCabFindById = Cab.findById;
   const originalAssignmentFind = EmployeeAssignment.find;
   const originalAssignmentCreate = EmployeeAssignment.create;
 
-  restore(Employee, "findById", async () => createEmployeeDoc());
   restore(TransportRoute, "findById", async () => createRouteDoc());
   restore(Cab, "findById", async () => createCabDoc({ capacity: 1 }));
   restore(EmployeeAssignment, "find", () => createThenable([createAssignmentDoc()]));
   restore(EmployeeAssignment, "create", async () => createAssignmentDoc());
 
   try {
-    await assert.rejects(
-      () =>
-        createAssignment({
-          employeeId: "emp-1",
-          routeId: "route-1",
-          cabId: "cab-1",
-          isActive: true,
-        }),
-      (error: unknown) => error instanceof ApiError && error.code === "CAB_CAPACITY_EXCEEDED",
-    );
+    await withTaskManagerEmployee(async () => {
+      await assert.rejects(
+        () =>
+          createAssignment({
+            employeeId: "507f1f77bcf86cd799439011",
+            routeId: "route-1",
+            cabId: "cab-1",
+            isActive: true,
+          }),
+        (error: unknown) => error instanceof ApiError && error.code === "CAB_CAPACITY_EXCEEDED",
+      );
+    });
   } finally {
-    restore(Employee, "findById", originalEmployeeFindById);
     restore(TransportRoute, "findById", originalRouteFindById);
     restore(Cab, "findById", originalCabFindById);
     restore(EmployeeAssignment, "find", originalAssignmentFind);
@@ -262,14 +263,12 @@ test("createAssignment blocks cab capacity overflow", async () => {
 });
 
 test("createAssignment rejects duplicate employee assignments", async () => {
-  const originalEmployeeFindById = Employee.findById;
   const originalRouteFindById = TransportRoute.findById;
   const originalCabFindById = Cab.findById;
   const originalAssignmentFind = EmployeeAssignment.find;
   const originalAssignmentCreate = EmployeeAssignment.create;
   const originalAssignmentFindById = EmployeeAssignment.findById;
 
-  restore(Employee, "findById", async () => createEmployeeDoc());
   restore(TransportRoute, "findById", async () => createRouteDoc());
   restore(Cab, "findById", async () => createCabDoc({ capacity: 4 }));
   restore(EmployeeAssignment, "find", () => createThenable([]));
@@ -279,18 +278,19 @@ test("createAssignment rejects duplicate employee assignments", async () => {
   restore(EmployeeAssignment, "findById", async () => createAssignmentDoc());
 
   try {
-    await assert.rejects(
-      () =>
-        createAssignment({
-          employeeId: "emp-1",
-          routeId: "route-1",
-          cabId: "cab-1",
-          isActive: true,
-        }),
-      (error: unknown) => error instanceof ApiError && error.code === "EMPLOYEE_ALREADY_ASSIGNED",
-    );
+    await withTaskManagerEmployee(async () => {
+      await assert.rejects(
+        () =>
+          createAssignment({
+            employeeId: "507f1f77bcf86cd799439011",
+            routeId: "route-1",
+            cabId: "cab-1",
+            isActive: true,
+          }),
+        (error: unknown) => error instanceof ApiError && error.code === "EMPLOYEE_ALREADY_ASSIGNED",
+      );
+    });
   } finally {
-    restore(Employee, "findById", originalEmployeeFindById);
     restore(TransportRoute, "findById", originalRouteFindById);
     restore(Cab, "findById", originalCabFindById);
     restore(EmployeeAssignment, "find", originalAssignmentFind);
@@ -304,8 +304,20 @@ test("bulk roster assignment schema accepts per-employee pickup locations", () =
     rosterId: "roster-1",
     rosterDate: "2026-01-01",
     employeeAssignments: [
-      { employeeId: " emp-1 ", pickupLocation: " Stop 1 " },
-      { employeeId: " emp-2 ", pickupLocation: " Stop 2 " },
+      {
+        employeeId: " emp-1 ",
+        pickupLocation: " Stop 1 ",
+        pickupTime: "08:00",
+        startDropTime: "17:00",
+        endDropTime: "18:00",
+      },
+      {
+        employeeId: " emp-2 ",
+        pickupLocation: " Stop 2 ",
+        pickupTime: "08:15",
+        startDropTime: "17:15",
+        endDropTime: "18:15",
+      },
     ],
     driverId: "driver-1",
     cabId: "cab-1",

@@ -1,8 +1,7 @@
 import { tokenStore } from "./tokenStore";
 import type { ApiEnvelope, ApiErrorBody } from "../types/api";
 
-// const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api";
-const API_URL = import.meta.env.VITE_API_URL ?? "https://transport-tracker-ekjal.ondigitalocean.app/api";
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api";
 
 export class ApiClientError extends Error {
   status: number;
@@ -21,13 +20,17 @@ interface RequestOptions extends RequestInit {
   auth?: boolean;
 }
 
-export const apiClient = async <T>(path: string, options: RequestOptions = {}): Promise<T> => {
+export const apiClient = async <T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> => {
   const headers = new Headers(options.headers);
   const token = tokenStore.get();
 
   if (!headers.has("Content-Type") && options.body) {
     headers.set("Content-Type", "application/json");
   }
+
   if (options.auth !== false && token) {
     headers.set("Authorization", `Bearer ${token}`);
   }
@@ -41,11 +44,27 @@ export const apiClient = async <T>(path: string, options: RequestOptions = {}): 
     return undefined as T;
   }
 
-  const body = (await response.json()) as ApiEnvelope<T> | ApiErrorBody;
+  const body: unknown = await response.json();
 
   if (!response.ok) {
-    throw new ApiClientError(response.status, body as ApiErrorBody);
+    throw new ApiClientError(
+      response.status,
+      body as ApiErrorBody,
+    );
   }
 
-  return (body as ApiEnvelope<T>).data;
+  // Handle standard API responses:
+  // { success: true, data: ... }
+  if (
+    body !== null &&
+    typeof body === "object" &&
+    "success" in body &&
+    "data" in body
+  ) {
+    return (body as ApiEnvelope<T>).data;
+  }
+
+  // Handle direct API responses:
+  // { items: [...], pagination: {...} }
+  return body as T;
 };

@@ -1,17 +1,17 @@
 import { Cab } from "../models/Cab";
-import { Employee } from "../models/Employee";
 import { EmployeeAssignment } from "../models/EmployeeAssignment";
 import { TransportRoute } from "../models/TransportRoute";
 import { ApiError } from "../utils/apiError";
+import {
+  ensureTaskManagerEmployee,
+  getTaskManagerEmployeesByIds,
+  type TaskManagerEmployeeRecord,
+} from "./employeeService";
 import type {
   CreateAssignmentInput,
   ListAssignmentsQuery,
   UpdateAssignmentInput,
 } from "../validators/assignmentSchemas";
-
-type PopulatedEntity = { toEmployee?: () => unknown; toCab?: () => unknown; toTransportRoute?: () => unknown };
-
-const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
@@ -29,17 +29,6 @@ const mapDuplicateAssignmentError = (error: unknown): ApiError | null => {
   }
 
   return new ApiError(409, "Duplicate assignment value already exists.", "DUPLICATE_ASSIGNMENT_VALUE", keyValue);
-};
-
-const ensureEmployee = async (employeeId: string) => {
-  const employee = await Employee.findById(employeeId);
-  if (!employee) {
-    throw new ApiError(404, "Employee not found.", "EMPLOYEE_NOT_FOUND");
-  }
-  if (!employee.isActive) {
-    throw new ApiError(400, "Inactive employees cannot be assigned.", "EMPLOYEE_INACTIVE");
-  }
-  return employee;
 };
 
 const ensureRoute = async (routeId: string) => {
@@ -64,16 +53,14 @@ const ensureCab = async (cabId: string) => {
   return cab;
 };
 
-const serializeEmployee = (employee: unknown) =>
-  isRecord(employee) && typeof employee.toEmployee === "function" ? employee.toEmployee() : employee;
-
 const serializeRoute = (route: unknown) =>
   isRecord(route) && typeof route.toTransportRoute === "function" ? route.toTransportRoute() : route;
 
 const serializeCab = (cab: unknown) =>
   isRecord(cab) && typeof cab.toCab === "function" ? cab.toCab() : cab;
 
-const serializeAssignment = (assignment: {
+const serializeAssignment = (
+  assignment: {
   _id: { toString(): string };
   employee: unknown;
   route: unknown;
@@ -81,9 +68,17 @@ const serializeAssignment = (assignment: {
   isActive: boolean;
   createdAt?: Date;
   updatedAt?: Date;
-}) => ({
+},
+  employee?: TaskManagerEmployeeRecord,
+) => ({
   id: assignment._id.toString(),
-  employee: serializeEmployee(assignment.employee),
+  employee: employee ?? {
+    id: String(assignment.employee),
+    _id: String(assignment.employee),
+    name: "Unknown employee",
+    accountType: "employee",
+    isActive: false,
+  },
   route: serializeRoute(assignment.route),
   cab: serializeCab(assignment.cab),
   isActive: assignment.isActive,
@@ -93,20 +88,21 @@ const serializeAssignment = (assignment: {
 
 const withRelations = () =>
   EmployeeAssignment.find()
-    .populate("employee")
     .populate("route")
     .populate("cab")
     .sort({ createdAt: -1 });
 
 const countActiveCabAssignments = async (cabId: string, ignoreAssignmentId?: string) => {
-  const query = EmployeeAssignment.find({ cab: cabId }).populate("employee");
+  const query = EmployeeAssignment.find({ cab: cabId });
   if (ignoreAssignmentId) {
     query.where({ _id: { $ne: ignoreAssignmentId } });
   }
   const assignments = await query;
+  const employeeLookup = await getTaskManagerEmployeesByIds(
+    assignments.map((assignment) => String(assignment.employee)),
+  );
   return assignments.filter((assignment) => {
-    const employee = assignment.employee as unknown;
-    return isRecord(employee) && "isActive" in employee ? Boolean(employee.isActive) : true;
+    return employeeLookup.get(String(assignment.employee))?.isActive ?? true;
   }).length;
 };
 
@@ -125,15 +121,20 @@ const validateCapacity = async (cabId: string, ignoreAssignmentId?: string) => {
 
 export const listAssignments = async (query: ListAssignmentsQuery) => {
   const assignments = await withRelations();
+  const employeeLookup = await getTaskManagerEmployeesByIds(
+    assignments.map((assignment) => String(assignment.employee)),
+  );
   const normalizedSearch = query.search?.trim().toLowerCase();
   const filtered = normalizedSearch
     ? assignments.filter((assignment) => {
-        const employee = serializeEmployee(assignment.employee) as { name?: string; employeeId?: string } | undefined;
+        const employee = employeeLookup.get(String(assignment.employee));
         const route = serializeRoute(assignment.route) as { routeName?: string; routeCode?: string } | undefined;
         const cab = serializeCab(assignment.cab) as { cabNumber?: string; registrationNumber?: string } | undefined;
         return (
-          employee?.name?.toLowerCase().includes(normalizedSearch) ||
-          employee?.employeeId?.toLowerCase().includes(normalizedSearch) ||
+          employee?.name.toLowerCase().includes(normalizedSearch) ||
+          employee?.empId?.toLowerCase().includes(normalizedSearch) ||
+          employee?.username?.toLowerCase().includes(normalizedSearch) ||
+          employee?.pseudoName?.toLowerCase().includes(normalizedSearch) ||
           route?.routeName?.toLowerCase().includes(normalizedSearch) ||
           route?.routeCode?.toLowerCase().includes(normalizedSearch) ||
           cab?.cabNumber?.toLowerCase().includes(normalizedSearch) ||
@@ -148,7 +149,9 @@ export const listAssignments = async (query: ListAssignmentsQuery) => {
 
   const total = statusFiltered.length;
   const skip = (query.page - 1) * query.limit;
-  const paginated = statusFiltered.slice(skip, skip + query.limit).map((assignment) => serializeAssignment(assignment));
+  const paginated = statusFiltered
+    .slice(skip, skip + query.limit)
+    .map((assignment) => serializeAssignment(assignment, employeeLookup.get(String(assignment.employee))));
 
   return {
     items: paginated,
@@ -162,27 +165,28 @@ export const listAssignments = async (query: ListAssignmentsQuery) => {
 };
 
 export const getAssignmentById = async (id: string) => {
-  const assignment = await EmployeeAssignment.findById(id).populate("employee").populate("route").populate("cab");
+  const assignment = await EmployeeAssignment.findById(id).populate("route").populate("cab");
   if (!assignment) {
     throw new ApiError(404, "Assignment not found.", "ASSIGNMENT_NOT_FOUND");
   }
-  return serializeAssignment(assignment as any);
+  const employee = (await getTaskManagerEmployeesByIds([String(assignment.employee)])).get(String(assignment.employee));
+  return serializeAssignment(assignment as any, employee);
 };
 
 export const createAssignment = async (input: CreateAssignmentInput) => {
-  const employee = await ensureEmployee(input.employeeId);
+  const employee = await ensureTaskManagerEmployee(input.employeeId);
   await ensureRoute(input.routeId);
   await validateCapacity(input.cabId);
 
   try {
     const assignment = await EmployeeAssignment.create({
-      employee: employee._id,
+      employee: employee.id,
       route: input.routeId,
       cab: input.cabId,
       isActive: input.isActive,
     });
-    const populated = await EmployeeAssignment.findById(assignment._id).populate("employee").populate("route").populate("cab");
-    return serializeAssignment(populated as any);
+    const populated = await EmployeeAssignment.findById(assignment._id).populate("route").populate("cab");
+    return serializeAssignment(populated as any, employee);
   } catch (error) {
     const mappedError = mapDuplicateAssignmentError(error);
     if (mappedError) throw mappedError;
@@ -200,7 +204,9 @@ export const updateAssignment = async (id: string, input: UpdateAssignmentInput)
   const nextRouteId = input.routeId ?? assignment.route.toString();
   const nextCabId = input.cabId ?? assignment.cab.toString();
 
-  await ensureEmployee(nextEmployeeId);
+  const employee = input.employeeId !== undefined && nextEmployeeId !== assignment.employee.toString()
+    ? await ensureTaskManagerEmployee(nextEmployeeId)
+    : (await getTaskManagerEmployeesByIds([nextEmployeeId])).get(nextEmployeeId);
   await ensureRoute(nextRouteId);
   await validateCapacity(nextCabId, assignment._id.toString());
 
@@ -211,8 +217,8 @@ export const updateAssignment = async (id: string, input: UpdateAssignmentInput)
 
   try {
     await assignment.save();
-    const populated = await EmployeeAssignment.findById(assignment._id).populate("employee").populate("route").populate("cab");
-    return serializeAssignment(populated as any);
+    const populated = await EmployeeAssignment.findById(assignment._id).populate("route").populate("cab");
+    return serializeAssignment(populated as any, employee);
   } catch (error) {
     const mappedError = mapDuplicateAssignmentError(error);
     if (mappedError) throw mappedError;

@@ -16,6 +16,12 @@ export const driverRoutes = Router();
 driverRoutes.use(requireAuth);
 
 driverRoutes.get(
+  "/summary",
+  requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
+  driverController.driverSummary,
+);
+
+driverRoutes.get(
   "/",
   requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
   validate({ query: listDriversQuerySchema }),

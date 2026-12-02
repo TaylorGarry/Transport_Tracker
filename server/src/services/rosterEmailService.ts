@@ -1,6 +1,6 @@
 import { EmailLog, type RosterEmailType } from "../models/EmailLog";
 import { RosterAssignment } from "../models/RosterAssignment";
-import { sendEmail } from "./emailService";
+import { getTaskManagerEmployeesByIds } from "./employeeService";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const getIdString = (value: unknown): string => (isRecord(value) && "_id" in value ? String((value as { _id: unknown })._id) : String(value));
@@ -8,14 +8,18 @@ const getIdString = (value: unknown): string => (isRecord(value) && "_id" in val
 const formatDate = (value: Date | string) => new Date(value).toLocaleDateString("en-IN", { dateStyle: "medium" });
 const formatDateTime = (value: Date | string) => new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 
-const buildRosterEmail = (assignment: any, type: RosterEmailType) => {
-  const employee = assignment.employeeId;
+const buildRosterEmail = async (assignment: any, type: RosterEmailType) => {
+  const employeeId = getIdString(assignment.employeeId);
+  const employee = (await getTaskManagerEmployeesByIds([employeeId])).get(employeeId);
+  if (!employee?.email) {
+    throw new Error("Roster email recipient is missing from TaskManager.");
+  }
   const driver = assignment.driverId;
   const cab = assignment.cabId;
   const route = assignment.routeId;
   const shift = assignment.shiftId;
   return {
-    to: String(employee.email),
+    to: employee.email,
     subject: type === "ROSTER_UPDATED" ? "Updated transport roster" : "Your transport roster",
     text: [
       `Hello ${employee.name},`,
@@ -52,10 +56,19 @@ export const listEmailLogs = async (query: { rosterId?: string; status?: string;
   if (query.status) filter.status = query.status;
   const skip = (query.page - 1) * query.limit;
   const [items, total] = await Promise.all([
-    EmailLog.find(filter).populate("employeeId").populate("assignmentId").sort({ createdAt: -1 }).skip(skip).limit(query.limit),
+    EmailLog.find(filter).populate("assignmentId").sort({ createdAt: -1 }).skip(skip).limit(query.limit),
     EmailLog.countDocuments(filter),
   ]);
-  return { items, pagination: { page: query.page, limit: query.limit, total, pages: Math.ceil(total / query.limit) } };
+  const employeeLookup = await getTaskManagerEmployeesByIds(
+    items.map((item) => getIdString(item.employeeId)),
+  );
+  return {
+    items: items.map((item) => ({
+      ...item.toObject(),
+      employeeId: employeeLookup.get(getIdString(item.employeeId)) ?? getIdString(item.employeeId),
+    })),
+    pagination: { page: query.page, limit: query.limit, total, pages: Math.ceil(total / query.limit) },
+  };
 };
 
 export const retryEmailLog = async (id: string) => {

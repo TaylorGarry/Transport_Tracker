@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { env } from "./env";
 import { RosterAssignment } from "../models/RosterAssignment";
 import { TransportOtp } from "../models/TransportOtp";
+import { connectTaskManagerDB } from "./taskManagerDB";
 
 const ensureSingleActiveOtpPerStage = async (): Promise<void> => {
   const duplicateStages = await TransportOtp.aggregate([
@@ -9,7 +10,11 @@ const ensureSingleActiveOtpPerStage = async (): Promise<void> => {
     { $sort: { createdAt: -1, _id: -1 } },
     {
       $group: {
-        _id: { assignmentId: "$assignmentId", tripType: "$tripType", otpPurpose: "$otpPurpose" },
+        _id: {
+          assignmentId: "$assignmentId",
+          tripType: "$tripType",
+          otpPurpose: "$otpPurpose",
+        },
         keepId: { $first: "$_id" },
         count: { $sum: 1 },
       },
@@ -40,9 +45,23 @@ const ensureSingleActiveOtpPerStage = async (): Promise<void> => {
   );
 };
 
+
 export const connectDatabase = async (): Promise<void> => {
+  // Connect to the primary Transport Tracker database
   await mongoose.connect(env.mongoUri);
+
+  console.log("Transport Tracker MongoDB connected");
+
+  // Connect to the TaskManager database
+  await connectTaskManagerDB();
+
+  console.log("TaskManager MongoDB connected");
+
+  // Preserve existing index synchronization
   await RosterAssignment.syncIndexes();
+
+  // Preserve existing OTP index validation
   await ensureSingleActiveOtpPerStage();
-  console.log("MongoDB connected");
+
+  console.log("All database connections initialized");
 };

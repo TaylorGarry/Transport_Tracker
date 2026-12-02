@@ -2,43 +2,423 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================
+   FONTS — Transport app typography
+   Uses system font stack with Inter fallback for a clean,
+   professional, high-legibility look. Swap to a loaded font
+   (e.g. Inter via @fontsource) if preferred.
+   ============================================================ */
 :root {
   color: #162028;
   background: #f3f6f8;
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01";
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.011em;
+  line-height: 1.5;
+  --brand-blue: #2563eb;
+  --brand-blue-dark: #1d4ed8;
+  --brand-green: #10b981;
+  --brand-red: #ef4444;
+  --surface: #ffffff;
+  --surface-muted: #f3f6f8;
+  --border-soft: #e2e8f0;
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  color: #162028;
+  background: #f3f6f8;
+  font-family: inherit;
 }
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
+  letter-spacing: inherit;
 }
 
+/* Headings get tighter tracking for a crisp transport-dashboard look */
+h1, h2, h3, h4, h5, h6 {
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+/* ============================================================
+   FORM CONTROLS
+   ============================================================ */
 .field {
   @apply w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink outline-none transition focus:border-cargo focus:ring-2 focus:ring-cargo/15;
+  border-color: var(--border-soft);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+/* Date input with a left icon — guarantees no collision with
+   the native picker indicator or the typed value. */
+.field-date {
+  @apply w-full rounded-md border border-line bg-white py-2 pr-3 text-sm text-ink outline-none transition focus:border-cargo focus:ring-2 focus:ring-cargo/15;
+  padding-left: 2.5rem !important;   /* room for our left calendar icon */
+  padding-right: 2.5rem !important;  /* room for native date picker indicator */
+  border-color: var(--border-soft);
+}
+
+.field-date:hover {
+  border-color: #cbd5e1;
+}
+
+.field-date:focus {
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 0.12);
+}
+
+/* Keep the native calendar indicator inside the right padding zone */
+.field-date::-webkit-calendar-picker-indicator {
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1.1rem;
+  height: 1.1rem;
+  cursor: pointer;
+  opacity: 0.7;
+  margin: 0;
+}
+
+.field-date::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
+/* Firefox: keep the native control from overlapping the text */
+@-moz-document url-prefix() {
+  .field-date {
+    padding-right: 0.75rem !important;
+  }
+}
+.field-time {
+  @apply w-full rounded-md border border-line bg-white py-2 pr-3 text-sm text-ink outline-none transition focus:border-cargo focus:ring-2 focus:ring-cargo/15;
+  padding-left: 2.5rem !important;   /* room for our left icon */
+  padding-right: 2.5rem !important;  /* room for native picker indicator */
+  border-color: var(--border-soft);
+}
+
+.field-time:hover {
+  border-color: #cbd5e1;
+}
+
+.field-time:focus {
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 0.12);
+}
+
+/* Keep the native clock/calendar indicator inside the right padding zone */
+.field-time::-webkit-calendar-picker-indicator {
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1.1rem;
+  height: 1.1rem;
+  cursor: pointer;
+  opacity: 0.7;
+  margin: 0;
+}
+
+.field-time::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
+/* Firefox: keep the native control from overlapping the text */
+@-moz-document url-prefix() {
+  .field-time {
+    padding-right: 0.75rem !important;
+  }
+}
+
+/* Add this right after your existing .field block in style.css */
+
+.field-search {
+  @apply w-full rounded-md border border-line bg-white pr-3 py-2 text-sm text-ink outline-none transition focus:border-cargo focus:ring-2 focus:ring-cargo/15;
+  padding-left: 2.5rem !important;   /* guaranteed room for the icon */
+  border-color: var(--border-soft);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.field-search:hover {
+  border-color: #cbd5e1;
+}
+
+.field-search:focus {
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 0.12);
+}
+
+.field-search::placeholder {
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.field:hover {
+  border-color: #cbd5e1;
+}
+
+.field:focus {
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 0.12);
+}
+
+.field::placeholder {
+  color: #94a3b8;
+  font-weight: 500;
 }
 
 .label {
   @apply text-sm font-medium text-rail;
+  font-weight: 600;
+  letter-spacing: -0.005em;
 }
 
+/* ============================================================
+   BUTTONS — improved color, contrast, and touch targets
+   ============================================================ */
 .btn-primary {
   @apply inline-flex items-center justify-center gap-2 rounded-md bg-cargo px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-cargo/90 disabled:cursor-not-allowed disabled:opacity-60;
+  background-color: var(--brand-blue);
+  min-height: 2.25rem;
+  transition: background-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--brand-blue-dark);
+  box-shadow: 0 4px 12px rgb(37 99 235 / 0.25);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .btn-secondary {
   @apply inline-flex items-center justify-center gap-2 rounded-md border border-line bg-white px-4 py-2 text-sm font-semibold text-rail transition hover:bg-mist disabled:cursor-not-allowed disabled:opacity-60;
+  border-color: var(--border-soft);
+  min-height: 2.25rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #1e293b;
 }
 
 .btn-danger {
   @apply inline-flex items-center justify-center gap-2 rounded-md border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60;
+  min-height: 2.25rem;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: #fef2f2;
+  border-color: #fecaca;
+}
+
+/* ============================================================
+   DRIVER DASHBOARD — preserved, with refined palette
+   ============================================================ */
+.driver-dashboard {
+  background: linear-gradient(180deg, #eff6ff 0%, #ffffff 56%, #eff9f5 100%);
+  border-radius: 1rem;
+}
+
+.driver-header {
+  background: linear-gradient(105deg, #f8fbff, #eef5ff);
+}
+
+.driver-date-card input::-webkit-calendar-picker-indicator {
+  opacity: 0.65;
+  cursor: pointer;
+}
+
+.driver-assignment {
+  background: linear-gradient(110deg, #e1f8f1 0%, #e7f2ff 100%);
+}
+
+.driver-group {
+  border-color: #d7e7fb;
+  box-shadow: 0 5px 16px rgb(34 82 135 / 7%);
+}
+
+.driver-start {
+  background-image: linear-gradient(110deg, #0d9b76, #10b981);
+}
+
+.driver-start:hover {
+  background-image: linear-gradient(110deg, #078062, #0d9b76);
+}
+
+.driver-drop {
+  background-image: linear-gradient(110deg, #3b82f6, #4f7cf0);
+}
+
+.driver-employee {
+  border-color: #e0ebfa;
+  box-shadow: 0 3px 12px rgb(34 82 135 / 6%);
+}
+
+.driver-details {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem 0.65rem;
+  padding: 0.5rem;
+  border-radius: 0.65rem;
+  background: #f2f7ff;
+}
+
+.driver-meta {
+  border-top: 1px solid #edf2f8;
+  padding-top: 0.5rem;
+}
+
+@media (max-width: 639px) {
+  .driver-dashboard {
+    border-radius: 0;
+  }
+
+  .driver-group > div:first-child {
+    background: #fff;
+  }
+
+  .driver-header {
+    background: linear-gradient(105deg, #f8fbff, #edf5ff);
+  }
+
+  .driver-details {
+    font-size: 0.68rem;
+  }
+
+  .driver-employee > div:last-child > div button {
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+    font-size: 0.62rem;
+  }
+}
+
+/* ============================================================
+   RESPONSIVE LAYOUT REFINEMENTS
+   ============================================================ */
+html,
+body,
+#root {
+  width: 100%;
+  min-width: 320px;
+}
+
+body {
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+main,
+main > *,
+main section,
+main section > * {
+  min-width: 0;
+}
+
+/* Keep wide data tables usable with touch scrolling without widening the page. */
+.overflow-x-auto {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+
+.overflow-x-auto::-webkit-scrollbar {
+  height: 6px;
+}
+
+.overflow-x-auto::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+
+@media (max-width: 639px) {
+  main {
+    padding: 0.75rem !important;
+  }
+
+  main section {
+    gap: 1rem;
+  }
+
+  main h1 {
+    overflow-wrap: anywhere;
+    font-size: clamp(1.4rem, 6vw, 1.875rem);
+    line-height: 1.2;
+  }
+
+  main h2 {
+    font-size: clamp(1.15rem, 4.5vw, 1.4rem);
+  }
+
+  main input,
+  main select,
+  main textarea,
+  main button {
+    max-width: 100%;
+    /* Ensure tappable touch targets on mobile */
+    min-height: 2.25rem;
+  }
+
+  main table {
+    white-space: nowrap;
+  }
+
+  main table td,
+  main table th {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  main .grid.grid-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Prevent long emails/IDs from forcing horizontal overflow */
+  main td p {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  main {
+    padding: 1.25rem !important;
+  }
+}
+
+/* ============================================================
+   ACCESSIBILITY & POLISH
+   ============================================================ */
+:focus-visible {
+  outline: 2px solid var(--brand-blue);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: rgb(37 99 235 / 0.18);
+  color: #0f172a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
