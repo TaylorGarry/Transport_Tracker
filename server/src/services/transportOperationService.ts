@@ -7,6 +7,7 @@ import { ApiError } from "../utils/apiError";
 import { logAudit } from "./auditService";
 import { rebuildDailyTransportRecordForAssignment } from "./dailyTransportService";
 import { getBusinessRules } from "./settingsService";
+import { closeExpiredStages, closeUnscannedTripStartStage } from "./transportQrService";
 import { requiresTransport } from "./transportRules";
 import {
   findTaskManagerEmployeeIdsBySearch,
@@ -307,6 +308,9 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
   for (const assignment of assignments) {
     if (!requiresAssignedTransport(assignment)) continue;
     console.log("[TRANSPORT_SERVICE] Processing assignment:", assignment._id.toString());
+
+    await closeExpiredStages(assignment);
+    await closeUnscannedTripStartStage(assignment, input.tripType);
 
     if (input.tripType === "PICKUP") {
       if (!assignment.startPickupLocation?.timestamp && !assignment.calledInformed) {
