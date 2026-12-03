@@ -147,7 +147,7 @@ const EmployeeQrActions = ({ row }: { row: WeeklyEmployeeRow }) => {
     try {
       const response = await transportApi.createEmployeeQr({ assignmentId: row.id, stage });
       const data = response.qr;
-      const image = await QRCode.toDataURL(data.token, { width: 240, margin: 2, errorCorrectionLevel: "M" });
+      const image = await QRCode.toDataURL(data.token, { width: 320, margin: 3, errorCorrectionLevel: "M" });
       setQrImage(image);
       setExpiresAt(new Date(data.expiresAt).getTime());
       setSecondsLeft(Math.max(0, Math.ceil((new Date(data.expiresAt).getTime() - Date.now()) / 1000)));
@@ -177,7 +177,7 @@ const EmployeeQrActions = ({ row }: { row: WeeklyEmployeeRow }) => {
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-center shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center justify-between"><h2 className="text-lg font-bold text-slate-900">{QR_STAGES.find((item) => item.stage === activeStage)?.label}</h2><button type="button" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100" onClick={() => setActiveStage(null)} aria-label="Close QR"><X size={19} /></button></div>
             <p className="mt-1 text-xs font-medium text-slate-500">{formatDateTime(QR_STAGES.find((item) => item.stage === activeStage)?.time(row) ?? "")} · {QR_STAGES.find((item) => item.stage === activeStage)?.location(row)}</p>
-            {secondsLeft > 0 ? <><img className="mx-auto mt-3 h-60 w-60" src={qrImage} alt={`${activeStage.replaceAll("_", " ")} QR code`} /><p className="font-bold text-blue-700">Expires in {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}</p><p className="mt-1 text-xs text-slate-500">Show this to your assigned driver to scan. QR data includes your scheduled date, time, and location.</p></> : <p className="mt-8 rounded-lg bg-amber-50 p-4 text-sm font-semibold text-amber-800">This QR has expired. Close and open a new one when you are within the scheduled window.</p>}
+            {secondsLeft > 0 ? <><img className="mx-auto mt-3 h-72 w-72" src={qrImage} alt={`${activeStage.replaceAll("_", " ")} QR code`} /><p className="font-bold text-blue-700">Expires in {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}</p><p className="mt-1 text-xs text-slate-500">Show this to your assigned driver to scan. QR data includes your scheduled date, time, and location.</p></> : <p className="mt-8 rounded-lg bg-amber-50 p-4 text-sm font-semibold text-amber-800">This QR has expired. Close and open a new one when you are within the scheduled window.</p>}
           </div>
         </div>
       ) : null}

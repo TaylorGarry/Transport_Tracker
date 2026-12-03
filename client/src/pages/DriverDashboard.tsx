@@ -19,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BrowserMultiFormatReader, type IScannerControls } from "@zxing/browser";
+import { BrowserQRCodeReader, type IScannerControls } from "@zxing/browser";
 import { ApiClientError } from "../api/client";
 import { useAuth } from "../features/auth/AuthProvider";
 import { rostersApi } from "../features/rosters/rostersApi";
@@ -115,25 +115,32 @@ const tripPayload = (group: DriverDashboardGroup, tripType: TripType) => ({
   tripType,
 });
 
-const DriverQrCamera = ({ onScan, onError }: { onScan: (token: string) => void; onError: (message: string) => void }) => {
+const DriverQrCamera = ({ onScan, onError, onReady }: { onScan: (token: string) => void; onError: (message: string) => void; onReady: () => void }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const callbacks = useRef({ onScan, onError });
-  callbacks.current = { onScan, onError };
+  const callbacks = useRef({ onScan, onError, onReady });
+  callbacks.current = { onScan, onError, onReady };
   useEffect(() => {
     let active = true;
     let controls: IScannerControls | undefined;
-    const reader = new BrowserMultiFormatReader();
+    const reader = new BrowserQRCodeReader(undefined, { delayBetweenScanAttempts: 150, delayBetweenScanSuccess: 1000 });
     if (!navigator.mediaDevices?.getUserMedia) {
       callbacks.current.onError("Camera scanning requires a secure connection (HTTPS) and browser camera support.");
       return;
     }
-    void reader.decodeFromVideoDevice(undefined, videoRef.current!, (result, _error, nextControls) => {
-      controls = nextControls;
-      if (result && active) {
-        active = false;
-        controls.stop();
-        callbacks.current.onScan(result.getText());
-      }
+    void reader.decodeFromConstraints(
+      { audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } },
+      videoRef.current!,
+      (result, _error, nextControls) => {
+        controls = nextControls;
+        if (result && active) {
+          active = false;
+          nextControls.stop();
+          callbacks.current.onScan(result.getText());
+        }
+      },
+    ).then((startedControls) => {
+      controls = startedControls;
+      if (active) callbacks.current.onReady();
     }).catch((error: unknown) => {
       if (active) callbacks.current.onError(error instanceof Error ? error.message : "Unable to access the camera.");
     });
@@ -142,7 +149,7 @@ const DriverQrCamera = ({ onScan, onError }: { onScan: (token: string) => void; 
       controls?.stop();
     };
   }, []);
-  return <video ref={videoRef} className="aspect-video w-full rounded-xl bg-slate-950 object-cover" muted playsInline />;
+  return <video ref={videoRef} className="aspect-video w-full rounded-xl bg-slate-950 object-cover" autoPlay muted playsInline />;
 };
 
 /* =========================================================
@@ -157,6 +164,7 @@ export const DriverDashboard = () => {
   const [pageMessage, setPageMessage] = useState<string | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
   const [scanError, setScanError] = useState("");
+  const [scanCameraReady, setScanCameraReady] = useState(false);
   const [informedModal, setInformedModal] = useState<InformedModalState | null>(null);
   const [reason, setReason] = useState("");
   const [comment, setComment] = useState("");
@@ -715,7 +723,7 @@ export const DriverDashboard = () => {
                           <button
                             type="button"
                             className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-blue-300 bg-white px-2 text-xs font-bold text-blue-800 shadow-sm transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
-                            onClick={() => { setScanError(""); setScanOpen(true); }}
+            onClick={() => { setScanError(""); setScanCameraReady(false); setScanOpen(true); }}
                             disabled={!employee.rosterStatusImported || employee.calledInformed || employee.transportStatus === "NCNS" || scanQrMutation.isPending || (employee.transportRequestStatus === "APPROVED" && employee.transportRequestType === "PICKUP_DISCONTINUATION")}
                           >
                             <Navigation size={15} /> Scan Employee QR
@@ -758,8 +766,9 @@ export const DriverDashboard = () => {
       {scanOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4" role="dialog" aria-modal="true" onClick={() => setScanOpen(false)}>
           <div className="w-full max-w-lg rounded-2xl bg-white p-4 shadow-2xl sm:p-6" onClick={(event) => event.stopPropagation()}>
-            <div className="mb-3 flex items-center justify-between"><div><h2 className="text-lg font-bold text-slate-900">Scan employee QR</h2><p className="text-xs text-slate-500">Center the employee’s active QR code in the camera.</p></div><button type="button" onClick={() => setScanOpen(false)} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Close scanner"><X size={20} /></button></div>
-            {scanQrMutation.isPending ? <div className="rounded-xl bg-blue-50 p-6 text-center text-sm font-semibold text-blue-800">Checking QR and saving scan…</div> : <DriverQrCamera onScan={(token) => scanQrMutation.mutate(token)} onError={setScanError} />}
+            <div className="mb-3 flex items-center justify-between"><div><h2 className="text-lg font-bold text-slate-900">Scan employee QR</h2><p className="text-xs text-slate-500">Keep the employee’s QR centered, upright, and in focus.</p></div><button type="button" onClick={() => setScanOpen(false)} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Close scanner"><X size={20} /></button></div>
+            {scanQrMutation.isPending ? <div className="rounded-xl bg-blue-50 p-6 text-center text-sm font-semibold text-blue-800">Checking QR and saving scan…</div> : <DriverQrCamera onScan={(token) => scanQrMutation.mutate(token)} onError={setScanError} onReady={() => setScanCameraReady(true)} />}
+            {!scanError && !scanQrMutation.isPending ? <p className="mt-2 text-center text-xs font-semibold text-slate-500">{scanCameraReady ? "Camera ready. Hold the QR 15–30 cm from the camera and avoid glare." : "Starting camera…"}</p> : null}
             {scanError ? <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-700">{scanError}</p> : null}
           </div>
         </div>
