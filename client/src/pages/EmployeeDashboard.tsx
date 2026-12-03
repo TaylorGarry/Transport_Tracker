@@ -145,11 +145,17 @@ const EmployeeQrActions = ({ row }: { row: WeeklyEmployeeRow }) => {
 
   const canOpen = (stage: QrStage) => {
     const rowWithLocations = row as DashboardEmployee & { endPickupLocation?: { timestamp?: string }; endDropLocation?: { timestamp?: string } };
+    const closed = (value?: { timestamp?: string; locationText?: string }) => Boolean(value?.timestamp || value?.locationText === "NA");
+    const expired = (candidate: QrStage) => {
+      const scheduled = QR_STAGES.find((item) => item.stage === candidate)?.time(row);
+      return Boolean(scheduled && now > new Date(scheduled).getTime() + 20 * 60_000);
+    };
+    const done = (candidate: QrStage, value?: { timestamp?: string; locationText?: string }) => closed(value) || expired(candidate);
     if (!row.rosterStatusImported || row.calledInformed || row.transportStatus === "NCNS") return false;
-    if (stage === "START_PICKUP" && Boolean((row as DashboardEmployee).startPickupLocation?.timestamp)) return false;
-    if (stage === "END_PICKUP" && (!row.startPickupLocation?.timestamp || Boolean(rowWithLocations.endPickupLocation?.timestamp))) return false;
-    if (stage === "START_DROP" && (!rowWithLocations.endPickupLocation?.timestamp || Boolean(row.startDropLocation?.timestamp))) return false;
-    if (stage === "END_DROP" && (!row.startDropLocation?.timestamp || Boolean(rowWithLocations.endDropLocation?.timestamp))) return false;
+    if (stage === "START_PICKUP" && done("START_PICKUP", row.startPickupLocation)) return false;
+    if (stage === "END_PICKUP" && (!done("START_PICKUP", row.startPickupLocation) || done("END_PICKUP", rowWithLocations.endPickupLocation))) return false;
+    if (stage === "START_DROP" && (!done("END_PICKUP", rowWithLocations.endPickupLocation) || done("START_DROP", row.startDropLocation))) return false;
+    if (stage === "END_DROP" && (!done("START_DROP", row.startDropLocation) || done("END_DROP", rowWithLocations.endDropLocation))) return false;
     const scheduled = QR_STAGES.find((item) => item.stage === stage)?.time(row);
     return Boolean(scheduled && Math.abs(now - new Date(scheduled).getTime()) <= 20 * 60_000);
   };
