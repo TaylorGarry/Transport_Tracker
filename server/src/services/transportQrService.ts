@@ -30,6 +30,52 @@ const stageDate = (assignment: any, stage: QrStage): Date => {
   return date;
 };
 
+const isStageClosed = (assignment: any, stage: QrStage): boolean => {
+  const location = assignment[stageLocationProperty(stage)];
+  return Boolean(location?.timestamp || location?.locationText === "NA");
+};
+
+const stageLocationProperty = (stage: QrStage) => ({
+  START_PICKUP: "startPickupLocation",
+  END_PICKUP: "endPickupLocation",
+  START_DROP: "startDropLocation",
+  END_DROP: "endDropLocation",
+} as const)[stage];
+
+const closeExpiredStages = async (assignment: any) => {
+  const now = new Date();
+  let changed = false;
+  for (const stage of ["START_PICKUP", "END_PICKUP", "START_DROP", "END_DROP"] as QrStage[]) {
+    if (isStageClosed(assignment, stage)) continue;
+    let scheduledAt: Date;
+    try { scheduledAt = stageDate(assignment, stage); } catch { continue; }
+    if (now.getTime() <= scheduledAt.getTime() + STAGE_WINDOW_MS) continue;
+    const info = STAGE_INFO[stage];
+    const marker = { locationText: "NA", address: "NA" };
+    assignment[stageLocationProperty(stage)] = marker;
+    const eventType = eventTypeForStage(stage);
+    await EmployeeTransportEvent.create({
+      assignmentId: assignment._id,
+      rosterId: (assignment.rosterId as any)._id ?? assignment.rosterId,
+      rosterDate: assignment.rosterDate,
+      employeeId: assignment.employeeId,
+      driverId: assignment.driverId,
+      cabId: assignment.cabId,
+      routeId: assignment.routeId,
+      shiftId: assignment.shiftId,
+      tripType: info.tripType,
+      eventType,
+      location: marker,
+      details: { qrData: { stage, status: "NA", reason: "No action was done within the scheduled window", scheduledAt: scheduledAt.toISOString() } },
+    });
+    changed = true;
+  }
+  if (changed) {
+    await assignment.save();
+    await rebuildDailyTransportRecordForAssignment(String(assignment._id));
+  }
+};
+
 const reverseGeocode = async (latitude: number, longitude: number): Promise<string | undefined> => {
   try {
     const query = new URLSearchParams({ format: "jsonv2", lat: String(latitude), lon: String(longitude), zoom: "18", addressdetails: "1" });
@@ -55,10 +101,10 @@ const reverseGeocode = async (latitude: number, longitude: number): Promise<stri
 
 const stageAllowed = (assignment: any, stage: QrStage): boolean => {
   switch (stage) {
-    case "START_PICKUP": return !assignment.startPickupLocation?.timestamp;
-    case "END_PICKUP": return Boolean(assignment.startPickupLocation?.timestamp) && !assignment.endPickupLocation?.timestamp;
-    case "START_DROP": return Boolean(assignment.endPickupLocation?.timestamp) && !assignment.startDropLocation?.timestamp;
-    case "END_DROP": return Boolean(assignment.startDropLocation?.timestamp) && !assignment.endDropLocation?.timestamp;
+    case "START_PICKUP": return !isStageClosed(assignment, stage);
+    case "END_PICKUP": return isStageClosed(assignment, "START_PICKUP") && !isStageClosed(assignment, stage);
+    case "START_DROP": return isStageClosed(assignment, "END_PICKUP") && !isStageClosed(assignment, stage);
+    case "END_DROP": return isStageClosed(assignment, "START_DROP") && !isStageClosed(assignment, stage);
   }
 };
 
@@ -88,6 +134,7 @@ export const issueEmployeeQr = async (assignmentId: string, stage: QrStage, supp
     throw new ApiError(400, "Allow location access on your device to open this QR code.", "EMPLOYEE_LOCATION_REQUIRED");
   }
   const assignment = await validateAssignmentForQr(assignmentId, actor);
+  await closeExpiredStages(assignment);
   if (!stageAllowed(assignment, stage)) throw new ApiError(400, "This QR stage is not available yet or has already been completed.", "QR_STAGE_NOT_AVAILABLE");
   const now = new Date();
   const scheduledAt = stageDate(assignment, stage);
@@ -146,6 +193,7 @@ export const scanTransportQr = async (token: string, suppliedDriverLocation: Loc
   if (payload.type !== "TRANSPORT_QR_V1" || !payload.jti || !STAGE_INFO[payload.stage as QrStage]) throw new ApiError(400, "This is not a transport QR code.", "QR_INVALID");
   const stage = payload.stage as QrStage;
   const assignment = await validateAssignmentForQr(String(payload.assignmentId), actor);
+  await closeExpiredStages(assignment);
   if (String(assignment.employeeId) !== payload.employeeId || !stageAllowed(assignment, stage)) throw new ApiError(400, "This QR does not match the current assignment stage.", "QR_STAGE_MISMATCH");
   const scheduledAt = stageDate(assignment, stage);
   const currentLocation = assignment[STAGE_INFO[stage].locationField];

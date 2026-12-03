@@ -56,11 +56,15 @@ export const listTransportTimeline = async (query: { rosterDate?: Date | string;
     END_DROP: "DROP:END",
   };
   qrEvents.forEach((event) => {
-    const qrData = (event.details as { qrData?: { stage?: string; scannedAt?: string; employeeLocation?: { latitude?: number; longitude?: number; accuracy?: number; locationText?: string; address?: string }; driverLocation?: { latitude?: number; longitude?: number; accuracy?: number; locationText?: string; address?: string } } } | undefined)?.qrData;
+    const qrData = (event.details as { qrData?: { stage?: string; status?: string; scannedAt?: string; employeeLocation?: { latitude?: number; longitude?: number; accuracy?: number; locationText?: string; address?: string }; driverLocation?: { latitude?: number; longitude?: number; accuracy?: number; locationText?: string; address?: string } } } | undefined)?.qrData;
     const stage = qrData?.stage;
     if (!stage || !stageKey[stage]) return;
     const key = `${event.assignmentId.toString()}:${stageKey[stage]}`;
     if (!verifiedAtByKey.has(key)) {
+      if (qrData?.status === "NA") {
+        locationByKey.set(key, { locationText: "NA", address: "NA" });
+        return;
+      }
       verifiedAtByKey.set(key, new Date(qrData?.scannedAt ?? event.createdAt ?? Date.now()));
       const employeeLocation = qrData?.employeeLocation ?? event.location;
       if (employeeLocation) locationByKey.set(key, employeeLocation);

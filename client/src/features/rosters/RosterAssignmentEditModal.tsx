@@ -18,6 +18,8 @@ const rosterAssignmentEditSchema = z.object({
   pickupDateTime: z.string().trim().min(1, "Pickup date/time is required."),
   dropLocation: z.string().trim().min(1, "Drop location is required."),
   dropDateTime: z.string().trim().min(1, "Drop date/time is required."),
+  startDropDateTime: z.string().optional(),
+  endDropDateTime: z.string().optional(),
   transportInstructions: z.string().trim().optional(),
   status: z.enum(["ASSIGNED", "CANCELLED"]),
   rosterStatus: z.string().optional(),
@@ -58,6 +60,8 @@ const dateTimeLocalValue = (value: string): string => {
   return offsetDate.toISOString().slice(0, 16);
 };
 
+const dateTimeLocalToIso = (value: string): string => new Date(value).toISOString();
+
 export const RosterAssignmentEditModal = ({
   assignment,
   employees,
@@ -82,6 +86,8 @@ export const RosterAssignmentEditModal = ({
       pickupDateTime: dateTimeLocalValue(assignment.pickupDateTime),
       dropLocation: assignment.dropLocation,
       dropDateTime: dateTimeLocalValue(assignment.dropDateTime),
+      startDropDateTime: assignment.startDropDateTime ? dateTimeLocalValue(assignment.startDropDateTime) : "",
+      endDropDateTime: assignment.endDropDateTime ? dateTimeLocalValue(assignment.endDropDateTime) : "",
       transportInstructions: assignment.transportInstructions ?? "",
       status: assignment.status,
       rosterStatus: "P",
@@ -106,6 +112,8 @@ export const RosterAssignmentEditModal = ({
       pickupDateTime: dateTimeLocalValue(assignment.pickupDateTime),
       dropLocation: assignment.dropLocation,
       dropDateTime: dateTimeLocalValue(assignment.dropDateTime),
+      startDropDateTime: assignment.startDropDateTime ? dateTimeLocalValue(assignment.startDropDateTime) : "",
+      endDropDateTime: assignment.endDropDateTime ? dateTimeLocalValue(assignment.endDropDateTime) : "",
       transportInstructions: assignment.transportInstructions ?? "",
       status: assignment.status,
       rosterStatus: "P",
@@ -125,9 +133,11 @@ export const RosterAssignmentEditModal = ({
         routeId: values.routeId,
         shiftId: values.shiftId,
         pickupLocation: values.pickupLocation,
-        pickupDateTime: values.pickupDateTime,
+        pickupDateTime: dateTimeLocalToIso(values.pickupDateTime),
         dropLocation: values.dropLocation,
-        dropDateTime: values.dropDateTime,
+        dropDateTime: dateTimeLocalToIso(values.dropDateTime),
+        startDropDateTime: values.startDropDateTime ? dateTimeLocalToIso(values.startDropDateTime) : undefined,
+        endDropDateTime: values.endDropDateTime ? dateTimeLocalToIso(values.endDropDateTime) : undefined,
         transportInstructions: values.transportInstructions || undefined,
         status: values.status,
         rosterStatus: values.rosterStatus || "P",
@@ -354,6 +364,14 @@ export const RosterAssignmentEditModal = ({
                 {form.formState.errors.dropDateTime?.message ? (
                   <p className="mt-1 text-xs font-semibold text-red-600">{form.formState.errors.dropDateTime.message}</p>
                 ) : null}
+              </div>
+              <div>
+                <label className="label font-semibold">Start Drop Date/Time</label>
+                <input className="field mt-1.5 text-sm font-medium sm:text-base" type="datetime-local" {...form.register("startDropDateTime")} />
+              </div>
+              <div>
+                <label className="label font-semibold">End Drop Date/Time</label>
+                <input className="field mt-1.5 text-sm font-medium sm:text-base" type="datetime-local" {...form.register("endDropDateTime")} />
               </div>
             </div>
           </div>
