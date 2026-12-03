@@ -404,22 +404,25 @@ const getBulkRosterDates = (input: BulkRosterAssignmentInput): Date[] => {
 };
 
 // FIXED: Combine date with time using proper timezone handling
-const combineDateWithTime = (date: Date, timeSource: Date, bumpToNextDay = false): Date => {
+const combineDateWithTime = (date: Date, timeSource: Date, dayOffset = 0): Date => {
   console.log(`Combining date: ${date.toISOString()} with time from: ${timeSource.toISOString()}`);
   const combined = new Date(date);
   combined.setHours(timeSource.getHours(), timeSource.getMinutes(), timeSource.getSeconds(), timeSource.getMilliseconds());
-  if (bumpToNextDay) {
-    combined.setDate(combined.getDate() + 1);
-  }
+  if (dayOffset) combined.setDate(combined.getDate() + dayOffset);
   console.log(`Combined result: ${combined.toISOString()}`);
   return combined;
 };
 
-const combineDateWithIstTime = (date: Date, time: string, bumpToNextDay = false): Date => {
+const combineDateWithIstTime = (date: Date, time: string, dayOffset = 0): Date => {
   const [year, month, day] = date.toISOString().slice(0, 10).split("-").map(Number);
   const [hours, minutes] = time.split(":").map(Number);
-  const dayOffset = bumpToNextDay ? 1 : 0;
   return new Date(Date.UTC(year, month - 1, day + dayOffset, hours, minutes) - 330 * 60_000);
+};
+
+// Roster service dates keep after-midnight shifts (12:00 AM–2:59 AM) with the prior workday.
+const usesNextCalendarDayForEarlyMorningShift = (shiftStartTime: string): number => {
+  const [hour] = shiftStartTime.split(":").map(Number);
+  return Number.isFinite(hour) && hour < 3 ? 1 : 0;
 };
 
 const getDailyTransportGroup = (assignment: {
@@ -852,7 +855,8 @@ export const createBulkRosterAssignments = async (input: BulkRosterAssignmentInp
   await ensureDriver(input.driverId);
   await ensureCab(input.cabId);
   await ensureRoute(input.routeId);
-  await ensureShift(input.shiftId);
+  const shift = await ensureShift(input.shiftId);
+  const serviceDateOffset = usesNextCalendarDayForEarlyMorningShift(shift.startTime);
 
   const existingAssignments = await RosterAssignment.find({
     rosterId: input.rosterId,
@@ -874,32 +878,32 @@ export const createBulkRosterAssignments = async (input: BulkRosterAssignmentInp
 
   const initialState = deriveInitialTransportState(input.rosterStatus);
   const documents = rosterDates.flatMap((rosterDate) => {
-    const basePickupDateTime = combineDateWithTime(rosterDate, input.pickupDateTime);
-    const sameDayDropDateTime = combineDateWithTime(rosterDate, input.dropDateTime);
+    const basePickupDateTime = combineDateWithTime(rosterDate, input.pickupDateTime, serviceDateOffset);
+    const sameDayDropDateTime = combineDateWithTime(rosterDate, input.dropDateTime, serviceDateOffset);
     const dropDateTime = sameDayDropDateTime.getTime() <= basePickupDateTime.getTime()
-      ? combineDateWithTime(rosterDate, input.dropDateTime, true)
+      ? combineDateWithTime(rosterDate, input.dropDateTime, serviceDateOffset + 1)
       : sameDayDropDateTime;
 
     return assignmentRows.map((assignmentRow) => {
       const sameDayStartDropDateTime = assignmentRow.startDropTime
-        ? combineDateWithIstTime(rosterDate, assignmentRow.startDropTime)
+        ? combineDateWithIstTime(rosterDate, assignmentRow.startDropTime, serviceDateOffset)
         : input.startDropDateTime
-          ? combineDateWithTime(rosterDate, input.startDropDateTime)
+          ? combineDateWithTime(rosterDate, input.startDropDateTime, serviceDateOffset)
           : undefined;
       const startDropDateTime = sameDayStartDropDateTime && sameDayStartDropDateTime.getTime() <= dropDateTime.getTime()
         ? assignmentRow.startDropTime
-          ? combineDateWithIstTime(rosterDate, assignmentRow.startDropTime, true)
-          : combineDateWithTime(rosterDate, input.startDropDateTime!, true)
+          ? combineDateWithIstTime(rosterDate, assignmentRow.startDropTime, serviceDateOffset + 1)
+          : combineDateWithTime(rosterDate, input.startDropDateTime!, serviceDateOffset + 1)
         : sameDayStartDropDateTime;
       const sameDayEndDropDateTime = assignmentRow.endDropTime
-        ? combineDateWithIstTime(rosterDate, assignmentRow.endDropTime)
+        ? combineDateWithIstTime(rosterDate, assignmentRow.endDropTime, serviceDateOffset)
         : input.endDropDateTime
-          ? combineDateWithTime(rosterDate, input.endDropDateTime)
+          ? combineDateWithTime(rosterDate, input.endDropDateTime, serviceDateOffset)
           : undefined;
       const endDropDateTime = sameDayEndDropDateTime && startDropDateTime && sameDayEndDropDateTime.getTime() <= startDropDateTime.getTime()
         ? assignmentRow.endDropTime
-          ? combineDateWithIstTime(rosterDate, assignmentRow.endDropTime, true)
-          : combineDateWithTime(rosterDate, input.endDropDateTime!, true)
+          ? combineDateWithIstTime(rosterDate, assignmentRow.endDropTime, serviceDateOffset + 1)
+          : combineDateWithTime(rosterDate, input.endDropDateTime!, serviceDateOffset + 1)
         : sameDayEndDropDateTime;
 
       return {
@@ -911,9 +915,9 @@ export const createBulkRosterAssignments = async (input: BulkRosterAssignmentInp
       routeId: input.routeId,
       shiftId: input.shiftId,
       pickupLocation: assignmentRow.pickupLocation,
-      shiftStartDateTime: input.shiftStartDateTime ? combineDateWithTime(rosterDate, input.shiftStartDateTime) : (assignmentRow.pickupTime ? combineDateWithIstTime(rosterDate, assignmentRow.pickupTime) : basePickupDateTime),
-      shiftEndDateTime: input.shiftEndDateTime ? combineDateWithTime(rosterDate, input.shiftEndDateTime, dropDateTime.getDate() !== rosterDate.getDate()) : dropDateTime,
-      pickupDateTime: assignmentRow.pickupTime ? combineDateWithIstTime(rosterDate, assignmentRow.pickupTime) : basePickupDateTime,
+      shiftStartDateTime: input.shiftStartDateTime ? combineDateWithTime(rosterDate, input.shiftStartDateTime, serviceDateOffset) : (assignmentRow.pickupTime ? combineDateWithIstTime(rosterDate, assignmentRow.pickupTime, serviceDateOffset) : basePickupDateTime),
+      shiftEndDateTime: input.shiftEndDateTime ? combineDateWithTime(rosterDate, input.shiftEndDateTime, serviceDateOffset + Number(dropDateTime.getTime() > sameDayDropDateTime.getTime())) : dropDateTime,
+      pickupDateTime: assignmentRow.pickupTime ? combineDateWithIstTime(rosterDate, assignmentRow.pickupTime, serviceDateOffset) : basePickupDateTime,
       dropLocation: input.dropLocation.trim(),
       dropDateTime,
       startDropDateTime,
