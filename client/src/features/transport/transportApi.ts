@@ -59,14 +59,14 @@ export const transportApi = {
   //     body: JSON.stringify(payload),
   //   });
   // },
-  createEmployeeQr(payload: { assignmentId: string; stage: QrStage }) {
-    return apiClient<{ qr: { token: string; expiresAt: string; stage: QrStage; scheduledAt: string; location: string } }>("/transport/employee/qr", {
+  createEmployeeQr(payload: { assignmentId: string; stage: QrStage; location: LocationPayload }) {
+    return apiClient<{ qr: { token: string; expiresAt: string; stage: QrStage; scheduledAt: string; location: string; employeeLocation: LocationPayload } }>("/transport/employee/qr", {
       method: "POST",
       body: JSON.stringify(payload),
     });
   },
-  scanQr(payload: { token: string; location?: LocationPayload }) {
-    return apiClient<{ stage: QrStage; employeeName: string; rosterDate: string; scheduledAt: string; scheduledLocation: string; scannedAt: string }>("/transport/driver/qr/scan", {
+  scanQr(payload: { token: string; location: LocationPayload }) {
+    return apiClient<{ stage: QrStage; employeeName: string; rosterDate: string; scheduledAt: string; scheduledLocation: string; scannedAt: string; employeeLocation: LocationPayload; driverLocation: LocationPayload }>("/transport/driver/qr/scan", {
       method: "POST",
       body: JSON.stringify(payload),
     });

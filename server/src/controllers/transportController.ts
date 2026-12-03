@@ -85,12 +85,12 @@ export const verifyOtp = asyncHandler(async (req: Request, res: Response) => {
 
 */
 export const createEmployeeQr = asyncHandler(async (req: Request, res: Response) => {
-  const qr = await transportQrService.issueEmployeeQr(req.body.assignmentId, req.body.stage, req.user!);
+  const qr = await transportQrService.issueEmployeeQr(req.body.assignmentId, req.body.stage, req.body.location, req.user!);
   res.status(201).json({ success: true, data: { qr } });
 });
 
 export const scanTransportQr = asyncHandler(async (req: Request, res: Response) => {
-  const result = await transportQrService.scanTransportQr(req.body.token, req.user!, clientIp(req), req.body.location);
+  const result = await transportQrService.scanTransportQr(req.body.token, req.body.location, req.user!, clientIp(req));
   res.json({ success: true, data: result });
 });
 

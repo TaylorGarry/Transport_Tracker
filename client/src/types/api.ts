@@ -224,12 +224,16 @@ export interface TransportTimelineRow {
   cabNumber: string;
   startPickupTime?: string;
   startPickupLocation?: TransportTimelineLocation;
+  startPickupDriverLocation?: TransportTimelineLocation;
   endPickupTime?: string;
   endPickupLocation?: TransportTimelineLocation;
+  endPickupDriverLocation?: TransportTimelineLocation;
   startDropTime?: string;
   startDropLocation?: TransportTimelineLocation;
+  startDropDriverLocation?: TransportTimelineLocation;
   endDropTime?: string;
   endDropLocation?: TransportTimelineLocation;
+  endDropDriverLocation?: TransportTimelineLocation;
 }
 
 export interface TransportTimelineLocation {

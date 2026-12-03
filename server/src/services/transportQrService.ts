@@ -30,6 +30,29 @@ const stageDate = (assignment: any, stage: QrStage): Date => {
   return date;
 };
 
+const reverseGeocode = async (latitude: number, longitude: number): Promise<string | undefined> => {
+  try {
+    const query = new URLSearchParams({ format: "jsonv2", lat: String(latitude), lon: String(longitude), zoom: "18", addressdetails: "1" });
+    const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${query}`, {
+      headers: { "User-Agent": "TransportTracker/1.0" },
+      signal: AbortSignal.timeout(3500),
+    });
+    if (!response.ok) return undefined;
+    const result = (await response.json()) as {
+      display_name?: string;
+      address?: Record<string, string | undefined>;
+    };
+    const address = result.address ?? {};
+    const locality = address.city || address.town || address.village || address.county || address.state_district;
+    const parts = [address.amenity || address.building || address.road, address.neighbourhood || address.suburb || address.quarter, locality, address.state]
+      .filter((part): part is string => Boolean(part?.trim()));
+    const uniqueParts = parts.filter((part, index) => parts.findIndex((candidate) => candidate.toLowerCase() === part.toLowerCase()) === index);
+    return uniqueParts.join(", ") || result.display_name?.trim() || undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 const stageAllowed = (assignment: any, stage: QrStage): boolean => {
   switch (stage) {
     case "START_PICKUP": return !assignment.startPickupLocation?.timestamp;
@@ -52,10 +75,18 @@ const validateAssignmentForQr = async (assignmentId: string, actor: AuthUser) =>
   return assignment;
 };
 
-export const issueEmployeeQr = async (assignmentId: string, stage: QrStage, actor: AuthUser) => {
+export const issueEmployeeQr = async (assignmentId: string, stage: QrStage, suppliedLocation: LocationCapture, actor: AuthUser) => {
   // The existing expiresAt_1 database index is a regular index. Keep the schema
   // compatible with it and opportunistically remove expired one-time QR records.
   await TransportQrToken.deleteMany({ expiresAt: { $lte: new Date() } });
+  if (
+    !Number.isFinite(suppliedLocation.latitude) ||
+    !Number.isFinite(suppliedLocation.longitude) ||
+    suppliedLocation.latitude! < -90 || suppliedLocation.latitude! > 90 ||
+    suppliedLocation.longitude! < -180 || suppliedLocation.longitude! > 180
+  ) {
+    throw new ApiError(400, "Allow location access on your device to open this QR code.", "EMPLOYEE_LOCATION_REQUIRED");
+  }
   const assignment = await validateAssignmentForQr(assignmentId, actor);
   if (!stageAllowed(assignment, stage)) throw new ApiError(400, "This QR stage is not available yet or has already been completed.", "QR_STAGE_NOT_AVAILABLE");
   const now = new Date();
@@ -69,11 +100,22 @@ export const issueEmployeeQr = async (assignmentId: string, stage: QrStage, acto
   const expiresAt = new Date(Math.min(now.getTime() + QR_LIFETIME_MS, windowEnd));
   const jti = crypto.randomUUID();
   const stageInfo = STAGE_INFO[stage];
+  const employeeLocation: LocationCapture = {
+    latitude: suppliedLocation.latitude,
+    longitude: suppliedLocation.longitude,
+    accuracy: suppliedLocation.accuracy,
+    timestamp: now,
+  };
+  const employeeLocationName = await reverseGeocode(employeeLocation.latitude!, employeeLocation.longitude!);
+  if (employeeLocationName) {
+    employeeLocation.address = employeeLocationName;
+    employeeLocation.locationText = employeeLocationName;
+  }
   const employee = await getTaskManagerUserModel()
     .findById(assignment.employeeId)
     .select("realName username pseudoName empId")
     .lean();
-  await TransportQrToken.create({ jti, assignmentId: assignment._id, employeeId: assignment.employeeId, driverId: assignment.driverId, stage, expiresAt });
+  await TransportQrToken.create({ jti, assignmentId: assignment._id, employeeId: assignment.employeeId, driverId: assignment.driverId, stage, employeeLocation, expiresAt });
 
   const payload = {
     type: "TRANSPORT_QR_V1",
@@ -85,15 +127,16 @@ export const issueEmployeeQr = async (assignmentId: string, stage: QrStage, acto
     rosterDate: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(assignment.rosterDate),
     scheduledAt: scheduledAt.toISOString(),
     location: assignment[stageInfo.locationField],
+    employeeLocation,
     expiresAt: expiresAt.toISOString(),
   };
   const token = jwt.sign(payload, env.jwtSecret, { expiresIn: Math.max(1, Math.floor((expiresAt.getTime() - now.getTime()) / 1000)) });
-  return { token, expiresAt: expiresAt.toISOString(), stage, scheduledAt: scheduledAt.toISOString(), location: payload.location };
+  return { token, expiresAt: expiresAt.toISOString(), stage, scheduledAt: scheduledAt.toISOString(), location: payload.location, employeeLocation };
 };
 
 const eventTypeForStage = (stage: QrStage) => stage === "START_PICKUP" ? "PICKUP_QR_SCANNED" : stage === "END_PICKUP" ? "END_PICKUP_QR_SCANNED" : stage === "START_DROP" ? "DROP_QR_SCANNED" : "END_DROP_QR_SCANNED";
 
-export const scanTransportQr = async (token: string, actor: AuthUser, ip?: string, driverLocation?: LocationCapture) => {
+export const scanTransportQr = async (token: string, suppliedDriverLocation: LocationCapture, actor: AuthUser, ip?: string) => {
   let payload: any;
   try {
     payload = jwt.verify(token, env.jwtSecret, { clockTolerance: 0 });
@@ -117,10 +160,35 @@ export const scanTransportQr = async (token: string, actor: AuthUser, ip?: strin
   if (!tokenRecord) throw new ApiError(400, "This QR has already been scanned or has expired.", "QR_ALREADY_USED");
 
   const scanTime = new Date();
-  const location: LocationCapture = { ...(driverLocation ?? {}), timestamp: scanTime };
+  const location: LocationCapture = tokenRecord.employeeLocation;
+  if (typeof location?.latitude !== "number" || typeof location?.longitude !== "number") throw new ApiError(400, "The QR is missing the employee device location.", "QR_LOCATION_MISSING");
+  if (
+    !Number.isFinite(suppliedDriverLocation?.latitude) ||
+    !Number.isFinite(suppliedDriverLocation?.longitude) ||
+    suppliedDriverLocation.latitude! < -90 || suppliedDriverLocation.latitude! > 90 ||
+    suppliedDriverLocation.longitude! < -180 || suppliedDriverLocation.longitude! > 180
+  ) throw new ApiError(400, "Allow location access on the driver's device to scan this QR.", "DRIVER_LOCATION_REQUIRED");
+  const driverLocation: LocationCapture = {
+    latitude: suppliedDriverLocation.latitude,
+    longitude: suppliedDriverLocation.longitude,
+    accuracy: suppliedDriverLocation.accuracy,
+    timestamp: scanTime,
+  };
+  const driverLocationName = await reverseGeocode(driverLocation.latitude!, driverLocation.longitude!);
+  if (driverLocationName) {
+    driverLocation.address = driverLocationName;
+    driverLocation.locationText = driverLocationName;
+  }
+  if (location.latitude !== undefined && location.longitude !== undefined) {
+    const locationName = await reverseGeocode(location.latitude, location.longitude);
+    if (locationName) {
+      location.locationText = location.locationText || locationName;
+      location.address = location.address || locationName;
+    }
+  }
   const stageLocationField = STAGE_INFO[stage].locationField;
   const scheduledLocation = assignment[stageLocationField];
-  const qrData = { employeeId: payload.employeeId, employeeName: payload.employeeName, rosterDate: payload.rosterDate, stage, scheduledAt: payload.scheduledAt, scheduledLocation: payload.location, scannedAt: scanTime.toISOString() };
+  const qrData = { employeeId: payload.employeeId, employeeName: payload.employeeName, rosterDate: payload.rosterDate, stage, scheduledAt: payload.scheduledAt, scheduledLocation: payload.location, employeeLocation: location, driverLocation, scannedAt: scanTime.toISOString() };
   if (stage === "START_PICKUP") {
     assignment.pickupStatus = "COMPLETED";
     assignment.pickupTimestamp = scanTime;
@@ -162,5 +230,5 @@ export const scanTransportQr = async (token: string, actor: AuthUser, ip?: strin
   });
   await logAudit({ actor, action: eventTypeForStage(stage), entity: "RosterAssignment", entityId: String(assignment._id), newValue: qrData, ip });
   await rebuildDailyTransportRecordForAssignment(String(assignment._id));
-  return { stage, assignmentId: String(assignment._id), employeeName: payload.employeeName, rosterDate: payload.rosterDate, scheduledAt: payload.scheduledAt, scheduledLocation, scannedAt: scanTime.toISOString(), scanLocation: location };
+  return { stage, assignmentId: String(assignment._id), employeeName: payload.employeeName, rosterDate: payload.rosterDate, scheduledAt: payload.scheduledAt, scheduledLocation, scannedAt: scanTime.toISOString(), employeeLocation: location, driverLocation };
 };

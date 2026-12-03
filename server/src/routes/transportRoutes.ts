@@ -24,8 +24,8 @@ transportRoutes.post("/driver/trips/end", requireRole(ROLES.DRIVER), validate({ 
 // Legacy OTP endpoints remain commented out while QR verification is active.
 // transportRoutes.post("/driver/otp/generate", requireRole(ROLES.DRIVER), validate({ body: generateOtpSchema }), transportController.generateOtp);
 // transportRoutes.post("/driver/otp/verify", requireRole(ROLES.DRIVER), validate({ body: verifyOtpSchema }), transportController.verifyOtp);
-transportRoutes.post("/employee/qr", requireRole(ROLES.EMPLOYEE), validate({ body: z.object({ assignmentId: objectIdSchema.shape.id, stage: z.enum(["START_PICKUP", "END_PICKUP", "START_DROP", "END_DROP"]) }) }), transportController.createEmployeeQr);
-transportRoutes.post("/driver/qr/scan", requireRole(ROLES.DRIVER), validate({ body: z.object({ token: z.string().min(1), location: z.object({ latitude: z.number().optional(), longitude: z.number().optional(), accuracy: z.number().optional(), locationText: z.string().optional(), address: z.string().optional(), timestamp: z.string().optional() }).optional() }) }), transportController.scanTransportQr);
+transportRoutes.post("/employee/qr", requireRole(ROLES.EMPLOYEE), validate({ body: z.object({ assignmentId: objectIdSchema.shape.id, stage: z.enum(["START_PICKUP", "END_PICKUP", "START_DROP", "END_DROP"]), location: z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), accuracy: z.number().nonnegative().optional() }) }) }), transportController.createEmployeeQr);
+transportRoutes.post("/driver/qr/scan", requireRole(ROLES.DRIVER), validate({ body: z.object({ token: z.string().min(1), location: z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), accuracy: z.number().nonnegative().optional() }) }) }), transportController.scanTransportQr);
 transportRoutes.post(
   "/driver/employee-informed",
   requireRole(ROLES.DRIVER),

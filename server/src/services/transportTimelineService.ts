@@ -48,6 +48,7 @@ export const listTransportTimeline = async (query: { rosterDate?: Date | string;
 
   const verifiedAtByKey = new Map<string, Date>();
   const locationByKey = new Map<string, { latitude?: number; longitude?: number; accuracy?: number; locationText?: string; address?: string }>();
+  const driverLocationByKey = new Map<string, { latitude?: number; longitude?: number; accuracy?: number; locationText?: string; address?: string }>();
   const stageKey: Record<string, string> = {
     START_PICKUP: "PICKUP:START",
     END_PICKUP: "PICKUP:END",
@@ -55,12 +56,15 @@ export const listTransportTimeline = async (query: { rosterDate?: Date | string;
     END_DROP: "DROP:END",
   };
   qrEvents.forEach((event) => {
-    const stage = (event.details as { qrData?: { stage?: string } } | undefined)?.qrData?.stage;
+    const qrData = (event.details as { qrData?: { stage?: string; scannedAt?: string; employeeLocation?: { latitude?: number; longitude?: number; accuracy?: number; locationText?: string; address?: string }; driverLocation?: { latitude?: number; longitude?: number; accuracy?: number; locationText?: string; address?: string } } } | undefined)?.qrData;
+    const stage = qrData?.stage;
     if (!stage || !stageKey[stage]) return;
     const key = `${event.assignmentId.toString()}:${stageKey[stage]}`;
     if (!verifiedAtByKey.has(key)) {
-      verifiedAtByKey.set(key, new Date(event.createdAt ?? Date.now()));
-      if (event.location) locationByKey.set(key, event.location);
+      verifiedAtByKey.set(key, new Date(qrData?.scannedAt ?? event.createdAt ?? Date.now()));
+      const employeeLocation = qrData?.employeeLocation ?? event.location;
+      if (employeeLocation) locationByKey.set(key, employeeLocation);
+      if (qrData?.driverLocation) driverLocationByKey.set(key, qrData.driverLocation);
     }
   });
   const items = assignments.map((assignment) => {
@@ -73,6 +77,8 @@ export const listTransportTimeline = async (query: { rosterDate?: Date | string;
       verifiedAtByKey.get(`${assignmentId}:${tripType}:${stage}`);
     const location = (tripType: "PICKUP" | "DROP", stage: "START" | "END") =>
       locationByKey.get(`${assignmentId}:${tripType}:${stage}`);
+    const driverLocation = (tripType: "PICKUP" | "DROP", stage: "START" | "END") =>
+      driverLocationByKey.get(`${assignmentId}:${tripType}:${stage}`);
 
     return {
       id: assignmentId,
@@ -88,12 +94,16 @@ export const listTransportTimeline = async (query: { rosterDate?: Date | string;
       cabNumber: cab?.cabNumber ?? "-",
       startPickupTime: verifiedAt("PICKUP", "START"),
       startPickupLocation: location("PICKUP", "START"),
+      startPickupDriverLocation: driverLocation("PICKUP", "START"),
       endPickupTime: verifiedAt("PICKUP", "END"),
       endPickupLocation: location("PICKUP", "END"),
+      endPickupDriverLocation: driverLocation("PICKUP", "END"),
       startDropTime: verifiedAt("DROP", "START"),
       startDropLocation: location("DROP", "START"),
+      startDropDriverLocation: driverLocation("DROP", "START"),
       endDropTime: verifiedAt("DROP", "END"),
       endDropLocation: location("DROP", "END"),
+      endDropDriverLocation: driverLocation("DROP", "END"),
     };
   });
 
