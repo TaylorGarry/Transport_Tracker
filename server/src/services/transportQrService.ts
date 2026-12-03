@@ -130,6 +130,58 @@ const reverseGeocode = async (latitude: number, longitude: number): Promise<stri
   }
 };
 
+const enrichScannedLocationNames = async (
+  eventId: string,
+  assignmentId: string,
+  stage: QrStage,
+  scanTime: Date,
+  employeeLocation: LocationCapture,
+  driverLocation: LocationCapture,
+) => {
+  try {
+    const employeeName = !employeeLocation.address && !employeeLocation.locationText && typeof employeeLocation.latitude === "number" && typeof employeeLocation.longitude === "number"
+      ? await reverseGeocode(employeeLocation.latitude, employeeLocation.longitude)
+      : undefined;
+    const driverName = !driverLocation.address && !driverLocation.locationText && typeof driverLocation.latitude === "number" && typeof driverLocation.longitude === "number"
+      ? await reverseGeocode(driverLocation.latitude, driverLocation.longitude)
+      : undefined;
+    if (!employeeName && !driverName) return;
+
+    const eventUpdates: Record<string, string> = {};
+    const assignmentUpdates: Record<string, string> = {};
+    const stageField = stageLocationProperty(stage);
+    if (employeeName) {
+      eventUpdates["details.qrData.employeeLocation.address"] = employeeName;
+      eventUpdates["details.qrData.employeeLocation.locationText"] = employeeName;
+      eventUpdates["location.address"] = employeeName;
+      eventUpdates["location.locationText"] = employeeName;
+      assignmentUpdates[`${stageField}.address`] = employeeName;
+      assignmentUpdates[`${stageField}.locationText`] = employeeName;
+      if (stage === "START_PICKUP") {
+        assignmentUpdates["pickupLocationData.address"] = employeeName;
+        assignmentUpdates["pickupLocationData.locationText"] = employeeName;
+      } else if (stage === "START_DROP") {
+        assignmentUpdates["dropLocationData.address"] = employeeName;
+        assignmentUpdates["dropLocationData.locationText"] = employeeName;
+      }
+    }
+    if (driverName) {
+      eventUpdates["details.qrData.driverLocation.address"] = driverName;
+      eventUpdates["details.qrData.driverLocation.locationText"] = driverName;
+    }
+
+    await Promise.all([
+      EmployeeTransportEvent.updateOne({ _id: eventId }, { $set: eventUpdates }),
+      RosterAssignment.updateOne(
+        { _id: assignmentId, [`${stageField}.timestamp`]: scanTime },
+        { $set: assignmentUpdates },
+      ),
+    ]);
+  } catch (error) {
+    console.warn("[TRANSPORT_QR] Background location-name lookup failed", { eventId, assignmentId, stage, error });
+  }
+};
+
 const stageAllowed = (assignment: any, stage: QrStage): boolean => {
   switch (stage) {
     case "START_PICKUP": return !isStageClosed(assignment, stage);
@@ -256,18 +308,6 @@ export const scanTransportQr = async (token: string, suppliedDriverLocation: Loc
     accuracy: suppliedDriverLocation.accuracy,
     timestamp: scanTime,
   };
-  const driverLocationName = await reverseGeocode(driverLocation.latitude!, driverLocation.longitude!);
-  if (driverLocationName) {
-    driverLocation.address = driverLocationName;
-    driverLocation.locationText = driverLocationName;
-  }
-  if (location.latitude !== undefined && location.longitude !== undefined) {
-    const locationName = await reverseGeocode(location.latitude, location.longitude);
-    if (locationName) {
-      location.locationText = location.locationText || locationName;
-      location.address = location.address || locationName;
-    }
-  }
   const stageLocationField = STAGE_INFO[stage].locationField;
   const scheduledLocation = assignment[stageLocationField];
   const qrData = { employeeId: payload.employeeId, employeeName: payload.employeeName, rosterDate: payload.rosterDate, stage, scheduledAt: payload.scheduledAt, scheduledLocation: payload.location, employeeLocation: location, driverLocation, scannedAt: scanTime.toISOString() };
@@ -294,7 +334,7 @@ export const scanTransportQr = async (token: string, suppliedDriverLocation: Loc
   assignment.transportStatus = reassignmentInProgress ? "CAB_ARRANGED" : pickupStarted && dropStarted ? "P" : "PENDING";
   await assignment.save();
 
-  await EmployeeTransportEvent.create({
+  const event = await EmployeeTransportEvent.create({
     assignmentId: assignment._id,
     rosterId: (assignment.rosterId as any)._id ?? assignment.rosterId,
     rosterDate: assignment.rosterDate,
@@ -310,6 +350,7 @@ export const scanTransportQr = async (token: string, suppliedDriverLocation: Loc
     ip,
     createdBy: actor.id,
   });
+  void enrichScannedLocationNames(String(event._id), String(assignment._id), stage, scanTime, location, driverLocation);
   await logAudit({ actor, action: eventTypeForStage(stage), entity: "RosterAssignment", entityId: String(assignment._id), newValue: qrData, ip });
   await rebuildDailyTransportRecordForAssignment(String(assignment._id));
   return { stage, assignmentId: String(assignment._id), employeeName: payload.employeeName, rosterDate: payload.rosterDate, scheduledAt: payload.scheduledAt, scheduledLocation, scannedAt: scanTime.toISOString(), employeeLocation: location, driverLocation };

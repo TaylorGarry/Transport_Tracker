@@ -84,6 +84,7 @@ export const TransportTimelinePage = () => {
   const timelineQuery = useQuery({
     queryKey: ["transport-timeline", { rosterDate, page }],
     queryFn: () => transportTimelineApi.list({ rosterDate, page, limit: 20 }),
+    refetchInterval: 15_000,
   });
 
   const rows: TransportTimelineRow[] = timelineQuery.data?.items ?? [];
