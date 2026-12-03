@@ -16,6 +16,7 @@ import { rebuildDailyTransportRecordForAssignment } from "./dailyTransportServic
 
 const QR_LIFETIME_MS = 5 * 60_000;
 const STAGE_WINDOW_MS = 20 * 60_000;
+const hashQrToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
 const STAGE_INFO: Record<QrStage, { tripType: "PICKUP" | "DROP"; scheduledField: "pickupDateTime" | "dropDateTime" | "startDropDateTime" | "endDropDateTime"; locationField: "pickupLocation" | "dropLocation" }> = {
   START_PICKUP: { tripType: "PICKUP", scheduledField: "pickupDateTime", locationField: "pickupLocation" },
   END_PICKUP: { tripType: "PICKUP", scheduledField: "dropDateTime", locationField: "dropLocation" },
@@ -229,7 +230,8 @@ export const issueEmployeeQr = async (assignmentId: string, stage: QrStage, supp
   }
 
   const expiresAt = new Date(Math.min(now.getTime() + QR_LIFETIME_MS, windowEnd));
-  const jti = crypto.randomUUID();
+  const token = crypto.randomBytes(24).toString("base64url");
+  const jti = hashQrToken(token);
   const stageInfo = STAGE_INFO[stage];
   const employeeLocation: LocationCapture = {
     latitude: suppliedLocation.latitude,
@@ -242,27 +244,8 @@ export const issueEmployeeQr = async (assignmentId: string, stage: QrStage, supp
     employeeLocation.address = employeeLocationName;
     employeeLocation.locationText = employeeLocationName;
   }
-  const employee = await getTaskManagerUserModel()
-    .findById(assignment.employeeId)
-    .select("realName username pseudoName empId")
-    .lean();
   await TransportQrToken.create({ jti, assignmentId: assignment._id, employeeId: assignment.employeeId, driverId: assignment.driverId, stage, employeeLocation, expiresAt });
-
-  const payload = {
-    type: "TRANSPORT_QR_V1",
-    jti,
-    assignmentId: String(assignment._id),
-    employeeId: String(assignment.employeeId),
-    employeeName: employee?.realName || employee?.username || employee?.pseudoName || "Employee",
-    stage,
-    rosterDate: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(assignment.rosterDate),
-    scheduledAt: scheduledAt.toISOString(),
-    location: assignment[stageInfo.locationField],
-    employeeLocation,
-    expiresAt: expiresAt.toISOString(),
-  };
-  const token = jwt.sign(payload, env.jwtSecret, { expiresIn: Math.max(1, Math.floor((expiresAt.getTime() - now.getTime()) / 1000)) });
-  return { token, expiresAt: expiresAt.toISOString(), stage, scheduledAt: scheduledAt.toISOString(), location: payload.location, employeeLocation };
+  return { token, expiresAt: expiresAt.toISOString(), stage, scheduledAt: scheduledAt.toISOString(), location: assignment[stageInfo.locationField], employeeLocation };
 };
 
 const eventTypeForStage = (stage: QrStage) => stage === "START_PICKUP" ? "PICKUP_QR_SCANNED" : stage === "END_PICKUP" ? "END_PICKUP_QR_SCANNED" : stage === "START_DROP" ? "DROP_QR_SCANNED" : "END_DROP_QR_SCANNED";
@@ -272,7 +255,19 @@ export const scanTransportQr = async (token: string, suppliedDriverLocation: Loc
   try {
     payload = jwt.verify(token, env.jwtSecret, { clockTolerance: 0 });
   } catch {
-    throw new ApiError(400, "This QR is invalid or has expired. Ask the employee to open a new one.", "QR_INVALID_OR_EXPIRED");
+    if (!/^[A-Za-z0-9_-]{32}$/.test(token)) {
+      throw new ApiError(400, "This QR is invalid or has expired. Ask the employee to open a new one.", "QR_INVALID_OR_EXPIRED");
+    }
+    const jti = hashQrToken(token);
+    const tokenRecord = await TransportQrToken.findOne({ jti, consumedAt: null, expiresAt: { $gt: new Date() } });
+    if (!tokenRecord) throw new ApiError(400, "This QR is invalid or has expired. Ask the employee to open a new one.", "QR_INVALID_OR_EXPIRED");
+    payload = {
+      type: "TRANSPORT_QR_V1",
+      jti,
+      assignmentId: String(tokenRecord.assignmentId),
+      employeeId: String(tokenRecord.employeeId),
+      stage: tokenRecord.stage,
+    };
   }
   if (payload.type !== "TRANSPORT_QR_V1" || !payload.jti || !STAGE_INFO[payload.stage as QrStage]) throw new ApiError(400, "This is not a transport QR code.", "QR_INVALID");
   const stage = payload.stage as QrStage;
@@ -281,7 +276,7 @@ export const scanTransportQr = async (token: string, suppliedDriverLocation: Loc
   if (String(assignment.employeeId) !== payload.employeeId || !stageAllowed(assignment, stage)) throw new ApiError(400, "This QR does not match the current assignment stage.", "QR_STAGE_MISMATCH");
   const scheduledAt = stageDate(assignment, stage);
   const currentLocation = assignment[STAGE_INFO[stage].locationField];
-  if (payload.scheduledAt !== scheduledAt.toISOString() || payload.location !== currentLocation) throw new ApiError(400, "This QR no longer matches the roster details. Ask the employee to open a fresh code.", "QR_ROSTER_CHANGED");
+  if ((payload.scheduledAt && payload.scheduledAt !== scheduledAt.toISOString()) || (payload.location && payload.location !== currentLocation)) throw new ApiError(400, "This QR no longer matches the roster details. Ask the employee to open a fresh code.", "QR_ROSTER_CHANGED");
   if (Math.abs(Date.now() - scheduledAt.getTime()) > STAGE_WINDOW_MS) throw new ApiError(400, "The scheduled window for this QR has closed.", "QR_OUTSIDE_STAGE_WINDOW");
 
   await assertTripStatusForStage(assignment, stage);
@@ -292,6 +287,13 @@ export const scanTransportQr = async (token: string, suppliedDriverLocation: Loc
     { new: true },
   );
   if (!tokenRecord) throw new ApiError(400, "This QR has already been scanned or has expired.", "QR_ALREADY_USED");
+
+  const employee = payload.employeeName ? undefined : await getTaskManagerUserModel()
+    .findById(assignment.employeeId)
+    .select("realName username pseudoName empId")
+    .lean();
+  const employeeName = payload.employeeName || employee?.realName || employee?.username || employee?.pseudoName || "Employee";
+  const rosterDate = payload.rosterDate || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(assignment.rosterDate);
 
   const scanTime = new Date();
   const location: LocationCapture = tokenRecord.employeeLocation;
@@ -310,7 +312,7 @@ export const scanTransportQr = async (token: string, suppliedDriverLocation: Loc
   };
   const stageLocationField = STAGE_INFO[stage].locationField;
   const scheduledLocation = assignment[stageLocationField];
-  const qrData = { employeeId: payload.employeeId, employeeName: payload.employeeName, rosterDate: payload.rosterDate, stage, scheduledAt: payload.scheduledAt, scheduledLocation: payload.location, employeeLocation: location, driverLocation, scannedAt: scanTime.toISOString() };
+  const qrData = { employeeId: payload.employeeId, employeeName, rosterDate, stage, scheduledAt: payload.scheduledAt ?? scheduledAt.toISOString(), scheduledLocation: payload.location ?? currentLocation, employeeLocation: location, driverLocation, scannedAt: scanTime.toISOString() };
   if (stage === "START_PICKUP") {
     assignment.pickupStatus = "COMPLETED";
     assignment.pickupTimestamp = scanTime;
@@ -353,5 +355,5 @@ export const scanTransportQr = async (token: string, suppliedDriverLocation: Loc
   void enrichScannedLocationNames(String(event._id), String(assignment._id), stage, scanTime, location, driverLocation);
   await logAudit({ actor, action: eventTypeForStage(stage), entity: "RosterAssignment", entityId: String(assignment._id), newValue: qrData, ip });
   await rebuildDailyTransportRecordForAssignment(String(assignment._id));
-  return { stage, assignmentId: String(assignment._id), employeeName: payload.employeeName, rosterDate: payload.rosterDate, scheduledAt: payload.scheduledAt, scheduledLocation, scannedAt: scanTime.toISOString(), employeeLocation: location, driverLocation };
+  return { stage, assignmentId: String(assignment._id), employeeName, rosterDate, scheduledAt: payload.scheduledAt ?? scheduledAt.toISOString(), scheduledLocation, scannedAt: scanTime.toISOString(), employeeLocation: location, driverLocation };
 };
