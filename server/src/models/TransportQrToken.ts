@@ -8,6 +8,7 @@ export interface TransportQrTokenAttrs {
   assignmentId: mongoose.Types.ObjectId;
   employeeId: mongoose.Types.ObjectId;
   driverId: mongoose.Types.ObjectId;
+  employeeName?: string;
   stage: QrStage;
   employeeLocation: LocationCapture;
   expiresAt: Date;
@@ -20,6 +21,7 @@ const transportQrTokenSchema = new Schema<TransportQrTokenAttrs>(
     assignmentId: { type: Schema.Types.ObjectId, ref: "RosterAssignment", required: true, index: true },
     employeeId: { type: Schema.Types.ObjectId, required: true },
     driverId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    employeeName: { type: String, trim: true },
     stage: { type: String, enum: ["START_PICKUP", "END_PICKUP", "START_DROP", "END_DROP"], required: true },
     employeeLocation: {
       latitude: { type: Number, required: true },

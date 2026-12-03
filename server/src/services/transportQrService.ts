@@ -244,7 +244,12 @@ export const issueEmployeeQr = async (assignmentId: string, stage: QrStage, supp
     employeeLocation.address = employeeLocationName;
     employeeLocation.locationText = employeeLocationName;
   }
-  await TransportQrToken.create({ jti, assignmentId: assignment._id, employeeId: assignment.employeeId, driverId: assignment.driverId, stage, employeeLocation, expiresAt });
+  const employee = await getTaskManagerUserModel()
+    .findById(assignment.employeeId)
+    .select("realName username pseudoName")
+    .lean();
+  const employeeName = employee?.realName || employee?.username || employee?.pseudoName || "Employee";
+  await TransportQrToken.create({ jti, assignmentId: assignment._id, employeeId: assignment.employeeId, driverId: assignment.driverId, employeeName, stage, employeeLocation, expiresAt });
   return { token, expiresAt: expiresAt.toISOString(), stage, scheduledAt: scheduledAt.toISOString(), location: assignment[stageInfo.locationField], employeeLocation };
 };
 
@@ -252,6 +257,7 @@ const eventTypeForStage = (stage: QrStage) => stage === "START_PICKUP" ? "PICKUP
 
 export const scanTransportQr = async (token: string, suppliedDriverLocation: LocationCapture, actor: AuthUser, ip?: string) => {
   let payload: any;
+  let unconsumedTokenRecord: any;
   try {
     payload = jwt.verify(token, env.jwtSecret, { clockTolerance: 0 });
   } catch {
@@ -259,14 +265,15 @@ export const scanTransportQr = async (token: string, suppliedDriverLocation: Loc
       throw new ApiError(400, "This QR is invalid or has expired. Ask the employee to open a new one.", "QR_INVALID_OR_EXPIRED");
     }
     const jti = hashQrToken(token);
-    const tokenRecord = await TransportQrToken.findOne({ jti, consumedAt: null, expiresAt: { $gt: new Date() } });
-    if (!tokenRecord) throw new ApiError(400, "This QR is invalid or has expired. Ask the employee to open a new one.", "QR_INVALID_OR_EXPIRED");
+    unconsumedTokenRecord = await TransportQrToken.findOne({ jti, consumedAt: null, expiresAt: { $gt: new Date() } });
+    if (!unconsumedTokenRecord) throw new ApiError(400, "This QR is invalid or has expired. Ask the employee to open a new one.", "QR_INVALID_OR_EXPIRED");
     payload = {
       type: "TRANSPORT_QR_V1",
       jti,
-      assignmentId: String(tokenRecord.assignmentId),
-      employeeId: String(tokenRecord.employeeId),
-      stage: tokenRecord.stage,
+      assignmentId: String(unconsumedTokenRecord.assignmentId),
+      employeeId: String(unconsumedTokenRecord.employeeId),
+      employeeName: unconsumedTokenRecord.employeeName,
+      stage: unconsumedTokenRecord.stage,
     };
   }
   if (payload.type !== "TRANSPORT_QR_V1" || !payload.jti || !STAGE_INFO[payload.stage as QrStage]) throw new ApiError(400, "This is not a transport QR code.", "QR_INVALID");
@@ -281,6 +288,27 @@ export const scanTransportQr = async (token: string, suppliedDriverLocation: Loc
 
   await assertTripStatusForStage(assignment, stage);
 
+  if (!unconsumedTokenRecord) {
+    unconsumedTokenRecord = await TransportQrToken.findOne({
+      jti: String(payload.jti),
+      assignmentId: assignment._id,
+      employeeId: assignment.employeeId,
+      driverId: assignment.driverId,
+      stage,
+      consumedAt: null,
+      expiresAt: { $gt: new Date() },
+    });
+  }
+  if (!unconsumedTokenRecord) throw new ApiError(400, "This QR has already been scanned or has expired.", "QR_ALREADY_USED");
+  const pendingLocation: LocationCapture = unconsumedTokenRecord.employeeLocation;
+  if (typeof pendingLocation?.latitude !== "number" || typeof pendingLocation?.longitude !== "number") throw new ApiError(400, "The QR is missing the employee device location.", "QR_LOCATION_MISSING");
+  if (
+    !Number.isFinite(suppliedDriverLocation?.latitude) ||
+    !Number.isFinite(suppliedDriverLocation?.longitude) ||
+    suppliedDriverLocation.latitude! < -90 || suppliedDriverLocation.latitude! > 90 ||
+    suppliedDriverLocation.longitude! < -180 || suppliedDriverLocation.longitude! > 180
+  ) throw new ApiError(400, "Allow location access on the driver's device to scan this QR.", "DRIVER_LOCATION_REQUIRED");
+
   const tokenRecord = await TransportQrToken.findOneAndUpdate(
     { jti: String(payload.jti), assignmentId: assignment._id, employeeId: assignment.employeeId, driverId: assignment.driverId, stage, consumedAt: null, expiresAt: { $gt: new Date() } },
     { $set: { consumedAt: new Date() } },
@@ -288,22 +316,11 @@ export const scanTransportQr = async (token: string, suppliedDriverLocation: Loc
   );
   if (!tokenRecord) throw new ApiError(400, "This QR has already been scanned or has expired.", "QR_ALREADY_USED");
 
-  const employee = payload.employeeName ? undefined : await getTaskManagerUserModel()
-    .findById(assignment.employeeId)
-    .select("realName username pseudoName empId")
-    .lean();
-  const employeeName = payload.employeeName || employee?.realName || employee?.username || employee?.pseudoName || "Employee";
+  const employeeName = payload.employeeName || tokenRecord.employeeName || "Employee";
   const rosterDate = payload.rosterDate || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(assignment.rosterDate);
 
   const scanTime = new Date();
   const location: LocationCapture = tokenRecord.employeeLocation;
-  if (typeof location?.latitude !== "number" || typeof location?.longitude !== "number") throw new ApiError(400, "The QR is missing the employee device location.", "QR_LOCATION_MISSING");
-  if (
-    !Number.isFinite(suppliedDriverLocation?.latitude) ||
-    !Number.isFinite(suppliedDriverLocation?.longitude) ||
-    suppliedDriverLocation.latitude! < -90 || suppliedDriverLocation.latitude! > 90 ||
-    suppliedDriverLocation.longitude! < -180 || suppliedDriverLocation.longitude! > 180
-  ) throw new ApiError(400, "Allow location access on the driver's device to scan this QR.", "DRIVER_LOCATION_REQUIRED");
   const driverLocation: LocationCapture = {
     latitude: suppliedDriverLocation.latitude,
     longitude: suppliedDriverLocation.longitude,
