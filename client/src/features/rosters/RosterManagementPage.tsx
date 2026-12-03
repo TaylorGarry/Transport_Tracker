@@ -30,8 +30,8 @@ const groupAssignments = (assignments: RosterAssignment[]) => {
   const groups = new Map<string, RosterAssignment[]>();
 
   assignments.forEach((assignment) => {
-    // Extract date from pickupDateTime (YYYY-MM-DD)
-    const dateStr = assignment.pickupDateTime ? new Date(assignment.pickupDateTime).toISOString().split("T")[0] : "unknown-date";
+    // Keep the displayed group on its roster/service date, even when pickup is next calendar day.
+    const dateStr = assignment.rosterDate ? new Date(assignment.rosterDate).toISOString().split("T")[0] : "unknown-date";
     
     // Create a unique key for the group
     const key = [
@@ -51,8 +51,9 @@ const groupAssignments = (assignments: RosterAssignment[]) => {
   return Array.from(groups.entries()).map(([key, items]) => ({
     key,
     items,
+    rosterDate: items[0].rosterDate,
     // Representative data for the collapsed row
-    date: items[0].pickupDateTime,
+    pickupDateTime: items[0].pickupDateTime,
     cab: items[0].cab,
     driver: items[0].driver,
     route: items[0].route,
@@ -580,7 +581,7 @@ export const RosterManagementPage = () => {
                     visibleGroups.map((group) => (
                       <tr key={group.key} className="transition-colors hover:bg-blue-50/50">
                         <td className="px-3 py-3 sm:px-4">
-                          <p className="font-semibold text-slate-900">{formatDate(group.date)}</p>
+                          <p className="font-semibold text-slate-900">{formatDate(group.rosterDate)}</p>
                         </td>
                         <td className="px-3 py-3 sm:px-4">
                           <p className="font-semibold text-slate-900">{group.driver?.name ?? "-"}</p>
@@ -597,7 +598,7 @@ export const RosterManagementPage = () => {
                           <div className="break-words font-semibold text-slate-700">{group.dropLocation || "-"}</div>
                         </td>
                         <td className="px-3 py-3 text-slate-500 sm:px-4">
-                          <div><span className="font-semibold text-slate-700">Pickup:</span> {formatDateTime(group.date)}</div>
+                          <div><span className="font-semibold text-slate-700">Pickup:</span> {formatDateTime(group.pickupDateTime)}</div>
                           <div><span className="font-semibold text-slate-700">Drop:</span> {formatDateTime(group.startDropDateTime || "")}</div>
                           <div><span className="font-semibold text-slate-700">End:</span> {formatDateTime(group.endDropDateTime || "")}</div>
                         </td>
@@ -646,7 +647,7 @@ export const RosterManagementPage = () => {
                     <div className="pl-2">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="break-words text-sm font-bold text-slate-900">{formatDate(group.date)}</p>
+                          <p className="break-words text-sm font-bold text-slate-900">{formatDate(group.rosterDate)}</p>
                           <p className="mt-0.5 text-[11px] font-medium text-slate-500">{group.driver?.name} • {group.cab?.cabNumber}</p>
                         </div>
                         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-blue-100 px-2.5 py-1 text-[10px] font-bold text-blue-800 ring-1 ring-inset ring-blue-300">
@@ -672,7 +673,7 @@ export const RosterManagementPage = () => {
                         </div>
                         <div className="col-span-2">
                           <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Timing</p>
-                          <p className="font-semibold text-slate-700 break-words">Pickup: {formatDateTime(group.date)}</p>
+                          <p className="font-semibold text-slate-700 break-words">Pickup: {formatDateTime(group.pickupDateTime)}</p>
                           <p className="font-semibold text-slate-700 break-words">Drop: {formatDateTime(group.startDropDateTime || "")}</p>
                         </div>
                       </div>
