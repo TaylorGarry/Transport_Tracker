@@ -1,4 +1,5 @@
 import mongoose, { Schema } from "mongoose";
+import type { LocationCapture } from "./RosterAssignment";
 
 export type QrStage = "START_PICKUP" | "END_PICKUP" | "START_DROP" | "END_DROP";
 
@@ -8,6 +9,7 @@ export interface TransportQrTokenAttrs {
   employeeId: mongoose.Types.ObjectId;
   driverId: mongoose.Types.ObjectId;
   stage: QrStage;
+  employeeLocation: LocationCapture;
   expiresAt: Date;
   consumedAt?: Date;
 }
@@ -19,6 +21,14 @@ const transportQrTokenSchema = new Schema<TransportQrTokenAttrs>(
     employeeId: { type: Schema.Types.ObjectId, required: true },
     driverId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     stage: { type: String, enum: ["START_PICKUP", "END_PICKUP", "START_DROP", "END_DROP"], required: true },
+    employeeLocation: {
+      latitude: { type: Number, required: true },
+      longitude: { type: Number, required: true },
+      accuracy: Number,
+      locationText: { type: String, trim: true },
+      address: { type: String, trim: true },
+      timestamp: { type: Date, required: true },
+    },
     expiresAt: { type: Date, required: true, index: true },
     consumedAt: Date,
   },

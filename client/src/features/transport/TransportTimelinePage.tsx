@@ -36,15 +36,19 @@ const formatTimelineLocation = (location?: TransportTimelineLocation) => {
 const TimelineCell = ({
   time,
   location,
+  driverLocation,
   onViewLocation,
 }: {
   time?: string;
   location?: TransportTimelineLocation;
+  driverLocation?: TransportTimelineLocation;
   onViewLocation: (value: string) => void;
 }) => (
   <div>
     <TimelineTime value={time} />
     {location ? (
+      <>
+      <p className="mt-1 text-[9px] font-bold uppercase tracking-wide text-slate-400">Employee device</p>
       <button
         type="button"
         className="mt-1 block max-w-[150px] truncate text-left text-[11px] font-semibold text-blue-700 underline decoration-blue-300 underline-offset-2 transition hover:text-blue-900 sm:text-xs"
@@ -53,9 +57,23 @@ const TimelineCell = ({
       >
         {formatTimelineLocation(location)}
       </button>
+      </>
     ) : (
       <p className="mt-1 text-[11px] font-semibold text-slate-400 sm:text-xs">-</p>
     )}
+    {driverLocation ? (
+      <>
+        <p className="mt-1 text-[9px] font-bold uppercase tracking-wide text-slate-400">Driver scan</p>
+        <button
+          type="button"
+          className="block max-w-[150px] truncate text-left text-[11px] font-semibold text-emerald-700 underline decoration-emerald-300 underline-offset-2 transition hover:text-emerald-900 sm:text-xs"
+          title="Click to view full driver scan address"
+          onClick={() => onViewLocation(formatTimelineLocation(driverLocation))}
+        >
+          {formatTimelineLocation(driverLocation)}
+        </button>
+      </>
+    ) : null}
   </div>
 );
 
@@ -185,10 +203,10 @@ export const TransportTimelinePage = () => {
                           {row.cab?.cabNumber ?? row.cabNumber ?? row.vehicleNumber ?? "-"}
                         </span>
                       </td>
-                      <td className="px-3 py-3 sm:px-4"><TimelineCell time={row.startPickupTime} location={row.startPickupLocation} onViewLocation={setSelectedLocation} /></td>
-                      <td className="px-3 py-3 sm:px-4"><TimelineCell time={row.endPickupTime} location={row.endPickupLocation} onViewLocation={setSelectedLocation} /></td>
-                      <td className="px-3 py-3 sm:px-4"><TimelineCell time={row.startDropTime} location={row.startDropLocation} onViewLocation={setSelectedLocation} /></td>
-                      <td className="px-3 py-3 sm:px-4"><TimelineCell time={row.endDropTime} location={row.endDropLocation} onViewLocation={setSelectedLocation} /></td>
+                      <td className="px-3 py-3 sm:px-4"><TimelineCell time={row.startPickupTime} location={row.startPickupLocation} driverLocation={row.startPickupDriverLocation} onViewLocation={setSelectedLocation} /></td>
+                      <td className="px-3 py-3 sm:px-4"><TimelineCell time={row.endPickupTime} location={row.endPickupLocation} driverLocation={row.endPickupDriverLocation} onViewLocation={setSelectedLocation} /></td>
+                      <td className="px-3 py-3 sm:px-4"><TimelineCell time={row.startDropTime} location={row.startDropLocation} driverLocation={row.startDropDriverLocation} onViewLocation={setSelectedLocation} /></td>
+                      <td className="px-3 py-3 sm:px-4"><TimelineCell time={row.endDropTime} location={row.endDropLocation} driverLocation={row.endDropDriverLocation} onViewLocation={setSelectedLocation} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -225,19 +243,19 @@ export const TransportTimelinePage = () => {
                     <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-[11px]">
                       <div>
                         <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Start Pickup</p>
-                        <TimelineCell time={row.startPickupTime} location={row.startPickupLocation} onViewLocation={setSelectedLocation} />
+                        <TimelineCell time={row.startPickupTime} location={row.startPickupLocation} driverLocation={row.startPickupDriverLocation} onViewLocation={setSelectedLocation} />
                       </div>
                       <div>
                         <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">End Pickup</p>
-                        <TimelineCell time={row.endPickupTime} location={row.endPickupLocation} onViewLocation={setSelectedLocation} />
+                        <TimelineCell time={row.endPickupTime} location={row.endPickupLocation} driverLocation={row.endPickupDriverLocation} onViewLocation={setSelectedLocation} />
                       </div>
                       <div>
                         <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Start Drop</p>
-                        <TimelineCell time={row.startDropTime} location={row.startDropLocation} onViewLocation={setSelectedLocation} />
+                        <TimelineCell time={row.startDropTime} location={row.startDropLocation} driverLocation={row.startDropDriverLocation} onViewLocation={setSelectedLocation} />
                       </div>
                       <div>
                         <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">End Drop</p>
-                        <TimelineCell time={row.endDropTime} location={row.endDropLocation} onViewLocation={setSelectedLocation} />
+                        <TimelineCell time={row.endDropTime} location={row.endDropLocation} driverLocation={row.endDropDriverLocation} onViewLocation={setSelectedLocation} />
                       </div>
                     </div>
                   </div>
