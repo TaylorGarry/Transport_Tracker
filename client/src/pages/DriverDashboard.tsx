@@ -135,7 +135,7 @@ const DriverQrCamera = ({ onScan, onError, onReady }: { onScan: (token: string) 
   useEffect(() => {
     let active = true;
     let controls: IScannerControls | undefined;
-    const reader = new BrowserQRCodeReader(undefined, { delayBetweenScanAttempts: 150, delayBetweenScanSuccess: 1000 });
+    const reader = new BrowserQRCodeReader(undefined, { delayBetweenScanAttempts: 60, delayBetweenScanSuccess: 400 });
     if (!navigator.mediaDevices?.getUserMedia) {
       callbacks.current.onError("Camera scanning requires a secure connection (HTTPS) and browser camera support.");
       return;
@@ -153,6 +153,17 @@ const DriverQrCamera = ({ onScan, onError, onReady }: { onScan: (token: string) 
       },
     ).then((startedControls) => {
       controls = startedControls;
+      const track = videoRef.current?.srcObject instanceof MediaStream
+        ? videoRef.current.srcObject.getVideoTracks()[0]
+        : undefined;
+      try {
+        const focusModes = (track?.getCapabilities() as MediaTrackCapabilities & { focusMode?: string[] } | undefined)?.focusMode;
+        if (track && focusModes?.includes("continuous")) {
+          void track.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] }).catch(() => undefined);
+        }
+      } catch {
+        // Continuous autofocus is optional and unsupported by some browsers.
+      }
       if (active) callbacks.current.onReady();
     }).catch((error: unknown) => {
       if (active) callbacks.current.onError(error instanceof Error ? error.message : "Unable to access the camera.");
@@ -179,6 +190,8 @@ export const DriverDashboard = () => {
   const [scanError, setScanError] = useState("");
   const [scanCameraReady, setScanCameraReady] = useState(false);
   const [scanLocationPending, setScanLocationPending] = useState(false);
+  const scanLocationRef = useRef<{ location: { latitude: number; longitude: number; accuracy?: number }; capturedAt: number } | null>(null);
+  const scanLocationRequestRef = useRef<Promise<{ latitude: number; longitude: number; accuracy?: number }> | null>(null);
   const [informedModal, setInformedModal] = useState<InformedModalState | null>(null);
   const [reason, setReason] = useState("");
   const [comment, setComment] = useState("");
@@ -193,6 +206,22 @@ export const DriverDashboard = () => {
   });
 
   const refreshDashboard = () => queryClient.refetchQueries({ queryKey: ["driver-dashboard"] });
+
+  const requestScanLocation = () => {
+    if (scanLocationRequestRef.current) return scanLocationRequestRef.current;
+    const request = getDriverScanLocation().then((location) => {
+      scanLocationRef.current = { location, capturedAt: Date.now() };
+      return location;
+    }).finally(() => {
+      scanLocationRequestRef.current = null;
+    });
+    scanLocationRequestRef.current = request;
+    return request;
+  };
+
+  useEffect(() => {
+    if (scanOpen) void requestScanLocation().catch(() => undefined);
+  }, [scanOpen]);
 
   const tripMutation = useMutation({
     mutationFn: ({
@@ -733,7 +762,7 @@ export const DriverDashboard = () => {
                           <button
                             type="button"
                             className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-blue-300 bg-white px-2 text-xs font-bold text-blue-800 shadow-sm transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
-            onClick={() => { setScanError(""); setScanCameraReady(false); setScanOpen(true); }}
+                            onClick={() => { setScanError(""); setScanCameraReady(false); setScanOpen(true); }}
                             disabled={!employee.rosterStatusImported || employee.calledInformed || employee.transportStatus === "NCNS" || scanQrMutation.isPending || !canScanEmployeeQr(employee, group as DriverDashboardGroup & { pickupTripStatus?: string; dropTripStatus?: string }) || (employee.transportRequestStatus === "APPROVED" && employee.transportRequestType === "PICKUP_DISCONTINUATION")}
                           >
                             <Navigation size={15} /> Scan Employee QR
@@ -777,7 +806,7 @@ export const DriverDashboard = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4" role="dialog" aria-modal="true" onClick={() => setScanOpen(false)}>
           <div className="w-full max-w-lg rounded-2xl bg-white p-4 shadow-2xl sm:p-6" onClick={(event) => event.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between"><div><h2 className="text-lg font-bold text-slate-900">Scan employee QR</h2><p className="text-xs text-slate-500">Keep the employee’s QR centered, upright, and in focus.</p></div><button type="button" onClick={() => setScanOpen(false)} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Close scanner"><X size={20} /></button></div>
-            {scanQrMutation.isPending || scanLocationPending ? <div className="rounded-xl bg-blue-50 p-6 text-center text-sm font-semibold text-blue-800">{scanLocationPending ? "Getting driver location…" : "Checking QR and saving scan…"}</div> : <DriverQrCamera onScan={(token) => { setScanLocationPending(true); void getDriverScanLocation().then((location) => scanQrMutation.mutate({ token, location })).catch((error: unknown) => setScanError(error instanceof Error ? error.message : "Could not get the driver's device location.")).finally(() => setScanLocationPending(false)); }} onError={setScanError} onReady={() => setScanCameraReady(true)} />}
+            {scanQrMutation.isPending || scanLocationPending ? <div className="rounded-xl bg-blue-50 p-6 text-center text-sm font-semibold text-blue-800">{scanLocationPending ? "Getting driver location…" : "Checking QR and saving scan…"}</div> : <DriverQrCamera onScan={(token) => { setScanLocationPending(true); const cached = scanLocationRef.current; const locationRequest = cached && Date.now() - cached.capturedAt < 45_000 ? Promise.resolve(cached.location) : requestScanLocation(); void locationRequest.then((location) => scanQrMutation.mutate({ token, location })).catch((error: unknown) => setScanError(error instanceof Error ? error.message : "Could not get the driver's device location.")).finally(() => setScanLocationPending(false)); }} onError={setScanError} onReady={() => setScanCameraReady(true)} />}
             {!scanError && !scanQrMutation.isPending && !scanLocationPending ? <p className="mt-2 text-center text-xs font-semibold text-slate-500">{scanCameraReady ? "Camera ready. Location access is used to record where the driver scanned." : "Starting camera…"}</p> : null}
             {scanError ? <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-700">{scanError}</p> : null}
           </div>
