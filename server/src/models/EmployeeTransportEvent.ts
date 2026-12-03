@@ -4,6 +4,10 @@ export type EmployeeTransportEventType =
   | "OTP_GENERATED"
   | "OTP_VERIFIED"
   | "OTP_FAILED"
+  | "PICKUP_QR_SCANNED"
+  | "END_PICKUP_QR_SCANNED"
+  | "DROP_QR_SCANNED"
+  | "END_DROP_QR_SCANNED"
   | "EMPLOYEE_INFORMED"
   | "NCNS_CREATED"
   | "NCNS_CORRECTED"
@@ -64,7 +68,7 @@ const employeeTransportEventSchema = new Schema<EmployeeTransportEventAttrs>(
     tripType: { type: String, enum: ["PICKUP", "DROP"], index: true },
     eventType: {
       type: String,
-      enum: ["OTP_GENERATED", "OTP_VERIFIED", "OTP_FAILED", "EMPLOYEE_INFORMED", "NCNS_CREATED", "NCNS_CORRECTED", "STATUS_CHANGED"],
+      enum: ["OTP_GENERATED", "OTP_VERIFIED", "OTP_FAILED", "PICKUP_QR_SCANNED", "END_PICKUP_QR_SCANNED", "DROP_QR_SCANNED", "END_DROP_QR_SCANNED", "EMPLOYEE_INFORMED", "NCNS_CREATED", "NCNS_CORRECTED", "STATUS_CHANGED"],
       required: true,
       index: true,
     },

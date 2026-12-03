@@ -70,7 +70,7 @@ export const UserFormModal = ({ user, onClose, onSubmit }: UserFormModalProps) =
         name: user.name,
         email: user.email,
         phone: user.phone ?? "",
-        role: user.role,
+        role: user.role === ROLES.SUPER_ADMIN ? ROLES.SUPER_ADMIN : ROLES.TRANSPORT_MANAGER,
         password: "",
         confirmPassword: "",
         isActive: user.isActive,

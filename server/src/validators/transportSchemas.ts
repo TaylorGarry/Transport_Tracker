@@ -15,27 +15,28 @@ export const startTripSchema = tripGroupSchema.extend({
 
 export const endTripSchema = startTripSchema;
 
-export const generateOtpSchema = z.object({
-  assignmentId: z.string().trim().min(1),
-  tripType: tripTypeSchema,
-  otpPurpose: z.enum(["START", "END"]).optional(),
-});
+// Legacy OTP request schemas are paused while QR verification is active.
+// export const generateOtpSchema = z.object({
+//   assignmentId: z.string().trim().min(1),
+//   tripType: tripTypeSchema,
+//   otpPurpose: z.enum(["START", "END"]).optional(),
+// });
 
-export const locationSchema = z
-  .object({
-    latitude: z.number().optional(),
-    longitude: z.number().optional(),
-    accuracy: z.number().optional(),
-    locationText: z.string().trim().optional().or(z.literal("")),
-    address: z.string().trim().optional().or(z.literal("")),
-    timestamp: z.coerce.date().optional(),
-  })
-  .optional();
+// export const locationSchema = z
+//   .object({
+//     latitude: z.number().optional(),
+//     longitude: z.number().optional(),
+//     accuracy: z.number().optional(),
+//     locationText: z.string().trim().optional().or(z.literal("")),
+//     address: z.string().trim().optional().or(z.literal("")),
+//     timestamp: z.coerce.date().optional(),
+//   })
+//   .optional();
 
-export const verifyOtpSchema = generateOtpSchema.extend({
-  otp: z.string().trim().regex(/^\d{4,8}$/, "OTP must be numeric."),
-  location: locationSchema,
-});
+// export const verifyOtpSchema = generateOtpSchema.extend({
+//   otp: z.string().trim().regex(/^\d{4,8}$/, "OTP must be numeric."),
+//   location: locationSchema,
+// });
 
 export const employeeInformedSchema = z.object({
   assignmentId: z.string().trim().min(1),
@@ -74,8 +75,8 @@ export const reviewTransportRequestSchema = z.object({
 });
 
 export type StartTripInput = z.infer<typeof startTripSchema>;
-export type GenerateOtpInput = z.infer<typeof generateOtpSchema>;
-export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
+// export type GenerateOtpInput = z.infer<typeof generateOtpSchema>;
+// export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
 export type EmployeeInformedInput = z.infer<typeof employeeInformedSchema>;
 export type CreateTransportRequestInput = z.infer<typeof createTransportRequestSchema>;
 export type ReviewTransportRequestInput = z.infer<typeof reviewTransportRequestSchema>;

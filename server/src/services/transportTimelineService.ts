@@ -1,5 +1,4 @@
 import { RosterAssignment } from "../models/RosterAssignment";
-import { TransportOtp } from "../models/TransportOtp";
 import { EmployeeTransportEvent } from "../models/EmployeeTransportEvent";
 import { WeeklyRoster } from "../models/WeeklyRoster";
 import { getTaskManagerEmployeesByIds } from "./employeeService";
@@ -41,58 +40,39 @@ export const listTransportTimeline = async (query: { rosterDate?: Date | string;
   );
 
   const assignmentIds = assignments.map((assignment) => assignment._id);
-  const verifiedOtps = assignmentIds.length
-    ? await TransportOtp.find({ assignmentId: { $in: assignmentIds }, status: "VERIFIED" })
-        .select("assignmentId tripType otpPurpose verifiedAt")
-        .sort({ verifiedAt: -1 })
-    : [];
-  const verifiedEvents = assignmentIds.length
-    ? await EmployeeTransportEvent.find({ assignmentId: { $in: assignmentIds }, eventType: "OTP_VERIFIED" })
-        .select("assignmentId tripType details location createdAt")
+  const qrEvents = assignmentIds.length
+    ? await EmployeeTransportEvent.find({ assignmentId: { $in: assignmentIds }, eventType: { $in: ["PICKUP_QR_SCANNED", "END_PICKUP_QR_SCANNED", "DROP_QR_SCANNED", "END_DROP_QR_SCANNED"] } })
+        .select("assignmentId eventType details location createdAt")
         .sort({ createdAt: -1 })
     : [];
 
   const verifiedAtByKey = new Map<string, Date>();
   const locationByKey = new Map<string, { latitude?: number; longitude?: number; accuracy?: number; locationText?: string; address?: string }>();
-  const eventsByTrip = new Map<string, typeof verifiedEvents>();
-  const usedEventIds = new Set<string>();
-  verifiedEvents.forEach((event) => {
-    const key = `${event.assignmentId.toString()}:${event.tripType}`;
-    const events = eventsByTrip.get(key) ?? [];
-    events.push(event);
-    eventsByTrip.set(key, events);
-  });
-
-  verifiedOtps.forEach((otp) => {
-    if (!otp.verifiedAt) return;
-    const key = `${otp.assignmentId.toString()}:${otp.tripType}:${otp.otpPurpose}`;
-    if (!verifiedAtByKey.has(key)) verifiedAtByKey.set(key, otp.verifiedAt);
-
-    const tripKey = `${otp.assignmentId.toString()}:${otp.tripType}`;
-    const events = eventsByTrip.get(tripKey) ?? [];
-    const matchingEvent = events.find((event) => {
-      const purpose = (event.details as { otpPurpose?: string } | undefined)?.otpPurpose;
-      return purpose === otp.otpPurpose && !usedEventIds.has(event._id.toString());
-    }) ?? events
-      .filter((event) => !usedEventIds.has(event._id.toString()))
-      .sort((first, second) => Math.abs(new Date(first.createdAt ?? 0).getTime() - otp.verifiedAt!.getTime()) - Math.abs(new Date(second.createdAt ?? 0).getTime() - otp.verifiedAt!.getTime()))[0];
-
-    if (matchingEvent) {
-      usedEventIds.add(matchingEvent._id.toString());
-      if (matchingEvent.location) locationByKey.set(key, matchingEvent.location);
+  const stageKey: Record<string, string> = {
+    START_PICKUP: "PICKUP:START",
+    END_PICKUP: "PICKUP:END",
+    START_DROP: "DROP:START",
+    END_DROP: "DROP:END",
+  };
+  qrEvents.forEach((event) => {
+    const stage = (event.details as { qrData?: { stage?: string } } | undefined)?.qrData?.stage;
+    if (!stage || !stageKey[stage]) return;
+    const key = `${event.assignmentId.toString()}:${stageKey[stage]}`;
+    if (!verifiedAtByKey.has(key)) {
+      verifiedAtByKey.set(key, new Date(event.createdAt ?? Date.now()));
+      if (event.location) locationByKey.set(key, event.location);
     }
   });
-
   const items = assignments.map((assignment) => {
     const employeeId = getIdString(assignment.employeeId);
     const employee = employeeLookup.get(employeeId);
     const driver = assignment.driverId as any;
     const cab = assignment.cabId as any;
     const assignmentId = assignment._id.toString();
-    const verifiedAt = (tripType: "PICKUP" | "DROP", otpPurpose: "START" | "END") =>
-      verifiedAtByKey.get(`${assignmentId}:${tripType}:${otpPurpose}`);
-    const location = (tripType: "PICKUP" | "DROP", otpPurpose: "START" | "END") =>
-      locationByKey.get(`${assignmentId}:${tripType}:${otpPurpose}`);
+    const verifiedAt = (tripType: "PICKUP" | "DROP", stage: "START" | "END") =>
+      verifiedAtByKey.get(`${assignmentId}:${tripType}:${stage}`);
+    const location = (tripType: "PICKUP" | "DROP", stage: "START" | "END") =>
+      locationByKey.get(`${assignmentId}:${tripType}:${stage}`);
 
     return {
       id: assignmentId,

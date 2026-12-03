@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CalendarDays, CheckCircle2, Car, IdCard, UserRound, Clock3, RefreshCw, Route, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { AlertCircle, CalendarDays, CheckCircle2, Car, Eye, IdCard, LoaderCircle, UserRound, Clock3, RefreshCw, Route, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import QRCode from "qrcode";
 import { ApiClientError } from "../api/client";
 import { useAuth } from "../features/auth/AuthProvider";
 import { rostersApi } from "../features/rosters/rostersApi";
 import { employeesApi } from "../features/employees/employeesApi";
-import { transportApi, type TransportRequestType } from "../features/transport/transportApi";
+import { transportApi, type QrStage, type TransportRequestType } from "../features/transport/transportApi";
 import type { DashboardEmployee, EmployeeDashboardGroup } from "../types/api";
 import { formatDate, formatDateTime, formatRange } from "../utils/format";
 
@@ -102,6 +103,86 @@ type WeeklyEmployeeRow = DashboardEmployee & {
   transportRequestComment?: string;
   transportRequestReviewComment?: string;
   transportRequestReviewedAt?: string;
+};
+
+const QR_STAGES: Array<{ stage: QrStage; label: string; time: (row: WeeklyEmployeeRow) => string | undefined; location: (row: WeeklyEmployeeRow) => string }> = [
+  { stage: "START_PICKUP", label: "Start Pickup", time: (row) => row.pickupDateTime, location: (row) => row.pickupLocation },
+  { stage: "END_PICKUP", label: "End Pickup", time: (row) => row.dropDateTime, location: (row) => row.dropLocation },
+  { stage: "START_DROP", label: "Start Drop", time: (row) => row.startDropDateTime, location: (row) => row.dropLocation },
+  { stage: "END_DROP", label: "End Drop", time: (row) => row.endDropDateTime, location: (row) => row.pickupLocation },
+];
+
+const EmployeeQrActions = ({ row }: { row: WeeklyEmployeeRow }) => {
+  const [now, setNow] = useState(Date.now());
+  const [activeStage, setActiveStage] = useState<QrStage | null>(null);
+  const [qrImage, setQrImage] = useState("");
+  const [expiresAt, setExpiresAt] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [secondsLeft, setSecondsLeft] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    const timer = window.setInterval(() => setSecondsLeft(Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000))), 250);
+    return () => window.clearInterval(timer);
+  }, [expiresAt]);
+
+  const canOpen = (stage: QrStage) => {
+    const rowWithLocations = row as DashboardEmployee & { endPickupLocation?: { timestamp?: string }; endDropLocation?: { timestamp?: string } };
+    if (!row.rosterStatusImported || row.calledInformed || row.transportStatus === "NCNS") return false;
+    if (stage === "START_PICKUP" && Boolean((row as DashboardEmployee).startPickupLocation?.timestamp)) return false;
+    if (stage === "END_PICKUP" && (!row.startPickupLocation?.timestamp || Boolean(rowWithLocations.endPickupLocation?.timestamp))) return false;
+    if (stage === "START_DROP" && (!rowWithLocations.endPickupLocation?.timestamp || Boolean(row.startDropLocation?.timestamp))) return false;
+    if (stage === "END_DROP" && (!row.startDropLocation?.timestamp || Boolean(rowWithLocations.endDropLocation?.timestamp))) return false;
+    const scheduled = QR_STAGES.find((item) => item.stage === stage)?.time(row);
+    return Boolean(scheduled && Math.abs(now - new Date(scheduled).getTime()) <= 20 * 60_000);
+  };
+
+  const reveal = async (stage: QrStage) => {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await transportApi.createEmployeeQr({ assignmentId: row.id, stage });
+      const data = response.qr;
+      const image = await QRCode.toDataURL(data.token, { width: 240, margin: 2, errorCorrectionLevel: "M" });
+      setQrImage(image);
+      setExpiresAt(new Date(data.expiresAt).getTime());
+      setSecondsLeft(Math.max(0, Math.ceil((new Date(data.expiresAt).getTime() - Date.now()) / 1000)));
+      setActiveStage(stage);
+    } catch (caught) {
+      setError(actionError(caught, "Unable to open this QR code."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="mt-3 rounded-lg border border-blue-100 bg-white p-2.5">
+        <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-600">Trip QR codes · open within 20 minutes of scheduled time</p>
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          {QR_STAGES.map(({ stage, label }) => (
+            <button key={stage} type="button" onClick={() => void reveal(stage)} disabled={!canOpen(stage) || busy} className="inline-flex min-h-9 items-center justify-center gap-1 rounded-md border border-blue-200 px-2 text-[10px] font-bold text-blue-800 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40" title={!canOpen(stage) ? "This QR is outside its scheduled window or an earlier trip stage is incomplete." : `Open ${label} QR`}>
+              {busy && activeStage === stage ? <LoaderCircle size={13} className="animate-spin" /> : <Eye size={13} />}{label}
+            </button>
+          ))}
+        </div>
+        {error ? <p className="mt-2 text-xs font-semibold text-red-600">{error}</p> : null}
+      </div>
+      {activeStage ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true" onClick={() => setActiveStage(null)}>
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-center shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-center justify-between"><h2 className="text-lg font-bold text-slate-900">{QR_STAGES.find((item) => item.stage === activeStage)?.label}</h2><button type="button" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100" onClick={() => setActiveStage(null)} aria-label="Close QR"><X size={19} /></button></div>
+            <p className="mt-1 text-xs font-medium text-slate-500">{formatDateTime(QR_STAGES.find((item) => item.stage === activeStage)?.time(row) ?? "")} · {QR_STAGES.find((item) => item.stage === activeStage)?.location(row)}</p>
+            {secondsLeft > 0 ? <><img className="mx-auto mt-3 h-60 w-60" src={qrImage} alt={`${activeStage.replaceAll("_", " ")} QR code`} /><p className="font-bold text-blue-700">Expires in {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}</p><p className="mt-1 text-xs text-slate-500">Show this to your assigned driver to scan. QR data includes your scheduled date, time, and location.</p></> : <p className="mt-8 rounded-lg bg-amber-50 p-4 text-sm font-semibold text-amber-800">This QR has expired. Close and open a new one when you are within the scheduled window.</p>}
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
 };
 
 export const EmployeeDashboard = () => {
@@ -394,6 +475,7 @@ export const EmployeeDashboard = () => {
                           ) : (
                             <p className="font-medium text-slate-400">No assignment</p>
                           )}
+                          {row.employee.id ? <EmployeeQrActions row={row} /> : null}
                         </td>
                         <td className="px-3 py-3 sm:px-5 sm:py-4">
                           <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold sm:text-xs ${rosterClass(row.rosterStatusImported ? row.rosterStatus : undefined)}`}>
@@ -476,6 +558,8 @@ export const EmployeeDashboard = () => {
                       ) : (
                         <p className="mt-2 text-xs font-medium text-slate-400">No assignment</p>
                       )}
+
+                      {row.employee.id ? <EmployeeQrActions row={row} /> : null}
 
                       {row.transportRequestStatus ? (
                         <span className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${requestClass(row.transportRequestStatus)}`}>

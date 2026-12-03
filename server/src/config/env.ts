@@ -30,12 +30,6 @@ export const env = {
     pass: process.env.SMTP_PASS,
   },
 
-  otp: {
-    expiresInMinutes: Number(process.env.OTP_EXPIRES_MINUTES ?? 120),
-    maxAttempts: Number(process.env.OTP_MAX_ATTEMPTS ?? 5),
-    length: Number(process.env.OTP_LENGTH ?? 6),
-  },
-
   cabArrangementDeadlineHours: Number(
     process.env.CAB_ARRANGEMENT_DEADLINE_HOURS ?? 4
   ),

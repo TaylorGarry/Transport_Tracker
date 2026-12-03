@@ -4,6 +4,7 @@ import * as dailyTransportService from "../services/dailyTransportService";
 import * as rosterEmailService from "../services/rosterEmailService";
 import * as settingsService from "../services/settingsService";
 import * as transportService from "../services/transportOperationService";
+import * as transportQrService from "../services/transportQrService";
 import * as transportTimelineService from "../services/transportTimelineService";
 import { asyncHandler } from "../utils/asyncHandler";
 
@@ -29,6 +30,7 @@ export const endTrip = asyncHandler(async (req: Request, res: Response) => {
   res.json({ success: true, data: { trip } });
 });
 
+/* Legacy OTP controller handlers are paused during the QR rollout.
 export const generateOtp = asyncHandler(async (req: Request, res: Response) => {
   console.log("[OTP_TRACE] API request received", {
     at: new Date().toISOString(),
@@ -79,6 +81,17 @@ export const generateOtp = asyncHandler(async (req: Request, res: Response) => {
 export const verifyOtp = asyncHandler(async (req: Request, res: Response) => {
   const assignment = await transportService.verifyOtp(req.body, req.user!, clientIp(req));
   res.json({ success: true, data: { assignment } });
+});
+
+*/
+export const createEmployeeQr = asyncHandler(async (req: Request, res: Response) => {
+  const qr = await transportQrService.issueEmployeeQr(req.body.assignmentId, req.body.stage, req.user!);
+  res.status(201).json({ success: true, data: { qr } });
+});
+
+export const scanTransportQr = asyncHandler(async (req: Request, res: Response) => {
+  const result = await transportQrService.scanTransportQr(req.body.token, req.user!, clientIp(req), req.body.location);
+  res.json({ success: true, data: result });
 });
 
 export const employeeCalledInformed = asyncHandler(async (req: Request, res: Response) => {

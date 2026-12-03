@@ -3,7 +3,6 @@ import { RosterAssignment } from "../models/RosterAssignment";
 import { Shift } from "../models/Shift";
 import { TripRecord } from "../models/TripRecord";
 import { TransportRequest } from "../models/TransportRequest";
-import { TransportOtp } from "../models/TransportOtp";
 import { TransportRoute } from "../models/TransportRoute";
 import { User } from "../models/User";
 import { WeeklyRoster } from "../models/WeeklyRoster";
@@ -166,6 +165,10 @@ const serializeAssignment = (
   ncnsTimestamp?: Date;
   pickupLocationData?: unknown;
   dropLocationData?: unknown;
+  startPickupLocation?: unknown;
+  endPickupLocation?: unknown;
+  startDropLocation?: unknown;
+  endDropLocation?: unknown;
   transportInstructions?: string;
   status: string;
   createdAt?: Date;
@@ -212,6 +215,8 @@ const serializeAssignment = (
   dropOtpStatus: assignment.dropOtpStatus ?? "NOT_GENERATED",
   endPickupOtpStatus: assignment.endPickupOtpStatus ?? "NOT_GENERATED",
   endDropOtpStatus: assignment.endDropOtpStatus ?? "NOT_GENERATED",
+  endPickupLocation: assignment.endPickupLocation,
+  endDropLocation: assignment.endDropLocation,
   calledInformed: assignment.calledInformed ?? false,
   calledInformedAt: assignment.calledInformedAt,
   pickupTimestamp: assignment.pickupTimestamp,
@@ -219,6 +224,8 @@ const serializeAssignment = (
   ncnsTimestamp: assignment.ncnsTimestamp,
   pickupLocationData: assignment.pickupLocationData,
   dropLocationData: assignment.dropLocationData,
+  startPickupLocation: assignment.startPickupLocation,
+  startDropLocation: assignment.startDropLocation,
   transportInstructions: assignment.transportInstructions,
   status: assignment.status,
   createdAt: assignment.createdAt,
@@ -1071,41 +1078,7 @@ export const getDriverDashboard = async (driverId: string, rosterDate: Date = ne
   assignments = assignments.filter((assignment) => (assignment.rosterId as any)?.status === "PUBLISHED");
 
   const assignmentIds = assignments.map((assignment) => assignment._id.toString());
-  const activeOtps = assignmentIds.length
-    ? await TransportOtp.find({
-        assignmentId: { $in: assignmentIds },
-        status: { $in: ["ACTIVE", "VERIFIED"] },
-      }).select("assignmentId tripType otpPurpose status")
-    : [];
-  const endOtpStatusByAssignment = new Map<string, { pickup?: string; drop?: string }>();
-  const activeStartOtpKeys = new Set<string>();
-  activeOtps.forEach((otp) => {
-    const assignmentId = otp.assignmentId.toString();
-    if (otp.otpPurpose === "START") {
-      if (otp.status === "ACTIVE") activeStartOtpKeys.add(`${assignmentId}:${otp.tripType}`);
-      return;
-    }
-
-    const current = endOtpStatusByAssignment.get(assignmentId) ?? {};
-    if (otp.tripType === "PICKUP") {
-      if (!current.pickup || otp.status === "ACTIVE") current.pickup = otp.status;
-    } else if (!current.drop || otp.status === "ACTIVE") {
-      current.drop = otp.status;
-    }
-    endOtpStatusByAssignment.set(assignmentId, current);
-  });
-  assignments.forEach((assignment) => {
-    const assignmentId = assignment._id.toString();
-    const endOtpStatus = endOtpStatusByAssignment.get(assignmentId);
-    if (activeStartOtpKeys.has(`${assignmentId}:PICKUP`) && assignment.pickupOtpStatus !== "VERIFIED") {
-      assignment.pickupOtpStatus = "GENERATED";
-    }
-    if (activeStartOtpKeys.has(`${assignmentId}:DROP`) && assignment.dropOtpStatus !== "VERIFIED") {
-      assignment.dropOtpStatus = "GENERATED";
-    }
-    (assignment as any).endPickupOtpStatus = endOtpStatus?.pickup ?? "NOT_GENERATED";
-    (assignment as any).endDropOtpStatus = endOtpStatus?.drop ?? "NOT_GENERATED";
-  });
+  // Legacy OTP status lookups are paused while QR scans determine stage completion.
   const employeeIds = Array.from(new Set(assignments.map((assignment) => getIdString(assignment.employeeId)).filter(Boolean)));
   const [assignmentRequests, employeeRequests] = await Promise.all([
     assignmentIds.length
@@ -1366,6 +1339,10 @@ const groupAssignmentsByCabDriverRouteShift = (assignments: Array<ReturnType<typ
       dropOtpStatus: assignment.dropOtpStatus,
       endPickupOtpStatus: assignment.endPickupOtpStatus,
       endDropOtpStatus: assignment.endDropOtpStatus,
+      endPickupLocation: assignment.endPickupLocation,
+      endDropLocation: assignment.endDropLocation,
+      startPickupLocation: assignment.startPickupLocation,
+      startDropLocation: assignment.startDropLocation,
       calledInformed: assignment.calledInformed,
       exceptionReason: assignment.exceptionReason,
       exceptionComment: assignment.exceptionComment,
@@ -1450,6 +1427,10 @@ const groupAssignmentsForDashboard = (
       dropOtpStatus: assignment.dropOtpStatus,
       endPickupOtpStatus: assignment.endPickupOtpStatus,
       endDropOtpStatus: assignment.endDropOtpStatus,
+      endPickupLocation: assignment.endPickupLocation,
+      endDropLocation: assignment.endDropLocation,
+      startPickupLocation: assignment.startPickupLocation,
+      startDropLocation: assignment.startDropLocation,
       calledInformed: assignment.calledInformed,
       exceptionReason: assignment.exceptionReason,
       exceptionComment: assignment.exceptionComment,

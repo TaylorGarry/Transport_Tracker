@@ -238,6 +238,7 @@ export interface TransportTimelineLocation {
   accuracy?: number;
   locationText?: string;
   address?: string;
+  timestamp?: string;
 }
 
 export interface DashboardEmployee {
@@ -268,6 +269,10 @@ export interface DashboardEmployee {
   dropOtpStatus?: AssignmentOtpStatus;
   endPickupOtpStatus?: AssignmentOtpStatus;
   endDropOtpStatus?: AssignmentOtpStatus;
+  endPickupLocation?: TransportTimelineLocation;
+  endDropLocation?: TransportTimelineLocation;
+  startPickupLocation?: TransportTimelineLocation;
+  startDropLocation?: TransportTimelineLocation;
   calledInformed?: boolean;
   exceptionReason?: string;
   exceptionComment?: string;

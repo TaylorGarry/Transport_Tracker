@@ -88,7 +88,7 @@ export const TransportTimelinePage = () => {
               Transport Timeline
             </h1>
             <p className="mt-1.5 max-w-xl text-xs font-medium leading-relaxed text-blue-800/90 sm:text-sm">
-              Track each employee's pickup and drop OTP verification times in one place.
+              Track each employee's pickup and drop QR scan times in one place.
             </p>
           </div>
 

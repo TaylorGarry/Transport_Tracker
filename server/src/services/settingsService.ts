@@ -9,9 +9,6 @@ const BUSINESS_RULES_KEY = "transport.businessRules";
 const DEFAULT_OFFICE_IPS = ["182.95.42.106", "14.97.83.226" ];
 
 export interface TransportBusinessRules { 
-  otpExpiresInMinutes: number;
-  otpMaxAttempts: number;
-  otpLength: number;
   cabArrangementDeadlineHours: number;
   pickupDiscontinuationDeadlineHours: number;
 }
@@ -50,9 +47,6 @@ export const getBusinessRules = async (): Promise<TransportBusinessRules> => {
   const setting = await SystemSetting.findOne({ key: BUSINESS_RULES_KEY });
   const stored = (setting?.value ?? {}) as Partial<TransportBusinessRules>;
   return {
-    otpExpiresInMinutes: stored.otpExpiresInMinutes ?? env.otp.expiresInMinutes,
-    otpMaxAttempts: stored.otpMaxAttempts ?? env.otp.maxAttempts,
-    otpLength: stored.otpLength ?? env.otp.length,
     cabArrangementDeadlineHours: stored.cabArrangementDeadlineHours ?? env.cabArrangementDeadlineHours,
     pickupDiscontinuationDeadlineHours: stored.pickupDiscontinuationDeadlineHours ?? env.pickupDiscontinuationDeadlineHours,
   };
