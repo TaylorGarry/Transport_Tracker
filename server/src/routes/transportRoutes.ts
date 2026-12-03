@@ -4,16 +4,15 @@ import * as transportController from "../controllers/transportController";
 import { requireAuth, requirePermission, requireRole } from "../middlewares/auth";
 import { validate } from "../middlewares/validate";
 import { objectIdSchema } from "../validators/common";
+import { z } from "zod";
 import {
   createTransportRequestSchema,
   employeeInformedSchema,
   endTripSchema,
-  generateOtpSchema,
   listQuerySchema,
   officeIpsSchema,
   reviewTransportRequestSchema,
   startTripSchema,
-  verifyOtpSchema,
 } from "../validators/transportSchemas";
 
 export const transportRoutes = Router();
@@ -22,8 +21,11 @@ transportRoutes.use(requireAuth);
 
 transportRoutes.post("/driver/trips/start", requireRole(ROLES.DRIVER), validate({ body: startTripSchema }), transportController.startTrip);
 transportRoutes.post("/driver/trips/end", requireRole(ROLES.DRIVER), validate({ body: endTripSchema }), transportController.endTrip);
-transportRoutes.post("/driver/otp/generate", requireRole(ROLES.DRIVER), validate({ body: generateOtpSchema }), transportController.generateOtp);
-transportRoutes.post("/driver/otp/verify", requireRole(ROLES.DRIVER), validate({ body: verifyOtpSchema }), transportController.verifyOtp);
+// Legacy OTP endpoints remain commented out while QR verification is active.
+// transportRoutes.post("/driver/otp/generate", requireRole(ROLES.DRIVER), validate({ body: generateOtpSchema }), transportController.generateOtp);
+// transportRoutes.post("/driver/otp/verify", requireRole(ROLES.DRIVER), validate({ body: verifyOtpSchema }), transportController.verifyOtp);
+transportRoutes.post("/employee/qr", requireRole(ROLES.EMPLOYEE), validate({ body: z.object({ assignmentId: objectIdSchema.shape.id, stage: z.enum(["START_PICKUP", "END_PICKUP", "START_DROP", "END_DROP"]) }) }), transportController.createEmployeeQr);
+transportRoutes.post("/driver/qr/scan", requireRole(ROLES.DRIVER), validate({ body: z.object({ token: z.string().min(1), location: z.object({ latitude: z.number().optional(), longitude: z.number().optional(), accuracy: z.number().optional(), locationText: z.string().optional(), address: z.string().optional(), timestamp: z.string().optional() }).optional() }) }), transportController.scanTransportQr);
 transportRoutes.post(
   "/driver/employee-informed",
   requireRole(ROLES.DRIVER),

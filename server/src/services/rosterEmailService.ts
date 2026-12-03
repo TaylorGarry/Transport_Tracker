@@ -41,7 +41,7 @@ const buildRosterEmail = async (assignment: any, type: RosterEmailType) => {
 };
 
 export const sendRosterEmailForAssignment = async (assignmentId: string, type: RosterEmailType) => {
-  // Roster notifications are disabled; transport OTP emails remain unaffected.
+  // Roster notifications are disabled; transport QR scans do not send email.
   return null;
 };
 

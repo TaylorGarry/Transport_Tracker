@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock3,
-  KeyRound,
   MapPin,
   MapPinned,
   Navigation,
@@ -19,14 +18,14 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BrowserMultiFormatReader, type IScannerControls } from "@zxing/browser";
 import { ApiClientError } from "../api/client";
 import { useAuth } from "../features/auth/AuthProvider";
 import { rostersApi } from "../features/rosters/rostersApi";
 import {
   transportApi,
   type LocationPayload,
-  type OtpPurpose,
   type TripType,
 } from "../features/transport/transportApi";
 import type { DashboardEmployee, DriverDashboardGroup } from "../types/api";
@@ -104,12 +103,6 @@ const getPosition = () =>
     );
   });
 
-interface OtpModalState {
-  employee: DashboardEmployee;
-  tripType: TripType;
-  otpPurpose: OtpPurpose;
-}
-
 interface InformedModalState {
   employee: DashboardEmployee;
 }
@@ -122,55 +115,34 @@ const tripPayload = (group: DriverDashboardGroup, tripType: TripType) => ({
   tripType,
 });
 
-const canUseOtp = (employee: DashboardEmployee, tripType: TripType) => {
-  if (!employee.rosterStatusImported) return false;
-  const startStatus = tripType === "PICKUP" ? employee.pickupOtpStatus : employee.dropOtpStatus;
-  const endStatus = tripType === "PICKUP" ? employee.endPickupOtpStatus : employee.endDropOtpStatus;
-  if (startStatus === "VERIFIED") {
-    return endStatus !== "VERIFIED" && !employee.calledInformed && employee.transportStatus !== "NCNS";
-  }
-
-  const approvedPickupDiscontinuation =
-    employee.transportRequestStatus === "APPROVED" &&
-    employee.transportRequestType === "PICKUP_DISCONTINUATION";
-  if (approvedPickupDiscontinuation) return false;
-
-  const approvedCabReassign =
-    employee.transportRequestStatus === "APPROVED" &&
-    employee.transportRequestType === "CAB_REASSIGNMENT";
-  if (approvedCabReassign) {
-    return !employee.calledInformed && employee.transportStatus !== "NCNS";
-  }
-  const transportActive = employee.rosterStatus === "P";
-  if (!transportActive || employee.calledInformed || employee.transportStatus === "NCNS") return false;
-  return tripType === "PICKUP"
-    ? employee.pickupOtpStatus !== "VERIFIED"
-    : employee.dropOtpStatus !== "VERIFIED";
-};
-
-const nextOtp = (
-  employee: DashboardEmployee,
-  generatedEndOtpIds: Set<string>,
-): OtpModalState | null => {
-  if (employee.pickupOtpStatus === "GENERATED")
-    return { employee, tripType: "PICKUP", otpPurpose: "START" };
-  if (
-    employee.endPickupOtpStatus === "ACTIVE" ||
-    employee.endPickupOtpStatus === "GENERATED" ||
-    generatedEndOtpIds.has(`${employee.id}:PICKUP`)
-  ) {
-    return { employee, tripType: "PICKUP", otpPurpose: "END" };
-  }
-  if (employee.dropOtpStatus === "GENERATED")
-    return { employee, tripType: "DROP", otpPurpose: "START" };
-  if (
-    employee.endDropOtpStatus === "ACTIVE" ||
-    employee.endDropOtpStatus === "GENERATED" ||
-    generatedEndOtpIds.has(`${employee.id}:DROP`)
-  ) {
-    return { employee, tripType: "DROP", otpPurpose: "END" };
-  }
-  return null;
+const DriverQrCamera = ({ onScan, onError }: { onScan: (token: string) => void; onError: (message: string) => void }) => {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const callbacks = useRef({ onScan, onError });
+  callbacks.current = { onScan, onError };
+  useEffect(() => {
+    let active = true;
+    let controls: IScannerControls | undefined;
+    const reader = new BrowserMultiFormatReader();
+    if (!navigator.mediaDevices?.getUserMedia) {
+      callbacks.current.onError("Camera scanning requires a secure connection (HTTPS) and browser camera support.");
+      return;
+    }
+    void reader.decodeFromVideoDevice(undefined, videoRef.current!, (result, _error, nextControls) => {
+      controls = nextControls;
+      if (result && active) {
+        active = false;
+        controls.stop();
+        callbacks.current.onScan(result.getText());
+      }
+    }).catch((error: unknown) => {
+      if (active) callbacks.current.onError(error instanceof Error ? error.message : "Unable to access the camera.");
+    });
+    return () => {
+      active = false;
+      controls?.stop();
+    };
+  }, []);
+  return <video ref={videoRef} className="aspect-video w-full rounded-xl bg-slate-950 object-cover" muted playsInline />;
 };
 
 /* =========================================================
@@ -183,11 +155,9 @@ export const DriverDashboard = () => {
   const [rosterDate, setRosterDate] = useState(todayKey());
   const [pageError, setPageError] = useState<string | null>(null);
   const [pageMessage, setPageMessage] = useState<string | null>(null);
-  const [otpModal, setOtpModal] = useState<OtpModalState | null>(null);
-  const [generatedEndOtpIds, setGeneratedEndOtpIds] = useState<Set<string>>(new Set());
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanError, setScanError] = useState("");
   const [informedModal, setInformedModal] = useState<InformedModalState | null>(null);
-  const [otp, setOtp] = useState("");
-  const [manualLocation, setManualLocation] = useState("");
   const [reason, setReason] = useState("");
   const [comment, setComment] = useState("");
 
@@ -240,98 +210,22 @@ export const DriverDashboard = () => {
     },
   });
 
-  const generateOtpMutation = useMutation({
-    mutationFn: ({ employee, tripType, otpPurpose }: OtpModalState) =>
-      transportApi.generateOtp({ assignmentId: employee.id, tripType, otpPurpose }),
-    onMutate: (variables) => {
-      console.log("[DriverDashboard] OTP button clicked", {
-        tripType: variables.tripType,
-        otpPurpose: variables.otpPurpose,
-        assignmentId: variables.employee.id,
-        employeeId: variables.employee.employee.id,
-        employeeEmail: variables.employee.employee.email,
-        employeeName: variables.employee.employee.name,
-      });
-    },
-    onSuccess: async (data, variables) => {
-      if (data.otp?.emailSent === false) {
-        setPageMessage(null);
-        if (variables.otpPurpose === "END") {
-          setGeneratedEndOtpIds((current) =>
-            new Set(current).add(`${variables.employee.id}:${variables.tripType}`),
-          );
-        }
-        setPageError(null);
-        setPageMessage("An active OTP was already sent. Use the code from the latest OTP email; no new email was sent.");
-        await refreshDashboard();
-        return;
-      }
-      if (variables.otpPurpose === "END") {
-        setGeneratedEndOtpIds((current) =>
-          new Set(current).add(`${variables.employee.id}:${variables.tripType}`),
-        );
-      }
-      setPageMessage(
-        `${variables.otpPurpose === "END" ? "End " : ""}${
-          variables.tripType === "PICKUP" ? "Pickup" : "Drop"
-        } OTP sent successfully to employee's email.`,
-      );
-      setPageError(null);
-      await refreshDashboard();
-    },
-    onError: (error) => {
-      setPageMessage(null);
-      setPageError(actionError(error, "OTP could not be sent. Please try again."));
-    },
-  });
-
-  const verifyOtpMutation = useMutation({
-    mutationFn: async ({
-      employee,
-      tripType,
-      otpPurpose,
-      code,
-      locationText,
-    }: OtpModalState & { code: string; locationText: string }) => {
+  const scanQrMutation = useMutation({
+    mutationFn: async (token: string) => {
       let location: LocationPayload | undefined;
-      try {
-        location = await getPosition();
-      } catch {
-        if (!locationText.trim()) {
-          throw new Error("Enter a manual location when GPS is unavailable.");
-        }
-        location = { locationText: locationText.trim(), timestamp: new Date().toISOString() };
-      }
-      return transportApi.verifyOtp({
-        assignmentId: employee.id,
-        tripType,
-        otpPurpose,
-        otp: code,
-        location,
-      });
+      try { location = await getPosition(); } catch { location = undefined; }
+      return transportApi.scanQr({ token, location });
     },
-    onSuccess: async (_data, variables) => {
+    onSuccess: async (result) => {
+      const stageLabel = result.stage.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
       setPageError(null);
-      setPageMessage(
-        `${variables.otpPurpose === "END" ? "End " : ""}${
-          variables.tripType === "PICKUP" ? "Pickup" : "Drop"
-        } OTP verified for ${variables.employee.employee.name}.`,
-      );
-      setOtpModal(null);
-      setOtp("");
-      setManualLocation("");
-      if (variables.otpPurpose === "END") {
-        setGeneratedEndOtpIds((current) => {
-          const next = new Set(current);
-          next.delete(`${variables.employee.id}:${variables.tripType}`);
-          return next;
-        });
-      }
+      setPageMessage(`${stageLabel} QR scanned for ${result.employeeName}. Roster location: ${result.scheduledLocation}.`);
+      setScanOpen(false);
+      setScanError("");
       await refreshDashboard();
     },
     onError: (error) => {
-      setPageMessage(null);
-      setPageError(error instanceof Error ? error.message : "Unable to verify OTP.");
+      setScanError(actionError(error, "This QR could not be verified."));
     },
   });
 
@@ -662,35 +556,22 @@ export const DriverDashboard = () => {
                         : employee.transportStatus;
                     const topBadgeLabel =
                       outcome?.label ??
-                      (employee.endPickupOtpStatus === "VERIFIED" ? "P" : undefined) ??
+                      (employee.endPickupLocation?.timestamp ? "P" : undefined) ??
                       visibleTransportStatus ??
                       employee.rosterStatus ??
                       employee.status;
                     const topBadgeClass =
                       outcome?.className ??
                       badgeClass(
-                        employee.endPickupOtpStatus === "VERIFIED"
+                        employee.endPickupLocation?.timestamp
                           ? "P"
                           : visibleTransportStatus ?? employee.rosterStatus ?? employee.status,
                       );
 
-                    const isPickupVerified = employee.pickupOtpStatus === "VERIFIED";
-                    const isDropVerified = employee.dropOtpStatus === "VERIFIED";
-                    const otpAvailable = nextOtp(employee, generatedEndOtpIds);
-                    const pickupOtpDisabled =
-                      !canUseOtp(employee, "PICKUP") ||
-                      generateOtpMutation.isPending ||
-                      (isPickupVerified &&
-                        (employee.endPickupOtpStatus === "ACTIVE" ||
-                          employee.endPickupOtpStatus === "GENERATED" ||
-                          generatedEndOtpIds.has(`${employee.id}:PICKUP`)));
-                    const dropOtpDisabled =
-                      !canUseOtp(employee, "DROP") ||
-                      generateOtpMutation.isPending ||
-                      (isDropVerified &&
-                        (employee.endDropOtpStatus === "ACTIVE" ||
-                          employee.endDropOtpStatus === "GENERATED" ||
-                          generatedEndOtpIds.has(`${employee.id}:DROP`)));
+                    const startPickupDone = Boolean(employee.startPickupLocation?.timestamp);
+                    const endPickupDone = Boolean(employee.endPickupLocation?.timestamp);
+                    const startDropDone = Boolean(employee.startDropLocation?.timestamp);
+                    const endDropDone = Boolean(employee.endDropLocation?.timestamp);
 
                     return (
                       <div
@@ -772,17 +653,23 @@ export const DriverDashboard = () => {
                           </p>
                         </div>
 
-                        {/* OTP status chips */}
-                        <div className="mt-2 grid grid-cols-2 gap-1.5">
+                        {/* QR scan status chips */}
+                        <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                           <span
-                            className={`rounded-md px-2 py-1 text-[9px] font-bold sm:text-[10px] ${badgeClass(employee.pickupOtpStatus)}`}
+                            className={`rounded-md px-2 py-1 text-[9px] font-bold sm:text-[10px] ${badgeClass(startPickupDone ? "VERIFIED" : "PENDING")}`}
                           >
-                            Pickup OTP {employee.pickupOtpStatus ?? "-"}
+                            Start Pickup {startPickupDone ? "DONE" : "PENDING"}
                           </span>
                           <span
-                            className={`rounded-md px-2 py-1 text-[9px] font-bold sm:text-[10px] ${badgeClass(employee.dropOtpStatus)}`}
+                            className={`rounded-md px-2 py-1 text-[9px] font-bold sm:text-[10px] ${badgeClass(endPickupDone ? "VERIFIED" : "PENDING")}`}
                           >
-                            Drop OTP {employee.dropOtpStatus ?? "-"}
+                            End Pickup {endPickupDone ? "DONE" : "PENDING"}
+                          </span>
+                          <span className={`rounded-md px-2 py-1 text-[9px] font-bold sm:text-[10px] ${badgeClass(startDropDone ? "VERIFIED" : "PENDING")}`}>
+                            Start Drop {startDropDone ? "DONE" : "PENDING"}
+                          </span>
+                          <span className={`rounded-md px-2 py-1 text-[9px] font-bold sm:text-[10px] ${badgeClass(endDropDone ? "VERIFIED" : "PENDING")}`}>
+                            End Drop {endDropDone ? "DONE" : "PENDING"}
                           </span>
                         </div>
 
@@ -824,85 +711,14 @@ export const DriverDashboard = () => {
                         {/* =========================================================
                             ACTION BUTTONS — Full width, thumb-friendly on mobile
                         ========================================================= */}
-                        <div className="mt-2.5 grid grid-cols-3 gap-1.5 sm:grid-cols-3 sm:gap-2">
+                        <div className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-1 sm:gap-2">
                           <button
                             type="button"
-                            className="
-                              inline-flex min-h-9 items-center justify-center gap-1
-                              rounded-lg border border-blue-300 bg-white px-1
-                              text-[10px] font-bold text-blue-800 shadow-sm
-                              transition hover:bg-blue-50 active:scale-[0.98]
-                              disabled:cursor-not-allowed disabled:opacity-50
-                              sm:min-h-10 sm:gap-1.5 sm:text-xs
-                            "
-                            onClick={() =>
-                              generateOtpMutation.mutate({
-                                employee,
-                                tripType: "PICKUP",
-                                otpPurpose: isPickupVerified ? "END" : "START",
-                              })
-                            }
-                            disabled={pickupOtpDisabled}
+                            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-blue-300 bg-white px-2 text-xs font-bold text-blue-800 shadow-sm transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            onClick={() => { setScanError(""); setScanOpen(true); }}
+                            disabled={!employee.rosterStatusImported || employee.calledInformed || employee.transportStatus === "NCNS" || scanQrMutation.isPending || (employee.transportRequestStatus === "APPROVED" && employee.transportRequestType === "PICKUP_DISCONTINUATION")}
                           >
-                            <KeyRound size={16} className="shrink-0 sm:hidden" />
-                            <KeyRound size={17} className="hidden shrink-0 sm:block" />
-                            <span className="truncate">
-                              {isPickupVerified ? "Send End Pickup OTP" : "Send Pickup OTP"}
-                            </span>
-                          </button>
-
-                          <button
-                            type="button"
-                            className="
-                              inline-flex min-h-9 items-center justify-center gap-1
-                              rounded-lg border border-blue-300 bg-white px-1
-                              text-[10px] font-bold text-blue-800 shadow-sm
-                              transition hover:bg-blue-50 active:scale-[0.98]
-                              disabled:cursor-not-allowed disabled:opacity-50
-                              sm:min-h-10 sm:gap-1.5 sm:text-xs
-                            "
-                            onClick={() =>
-                              generateOtpMutation.mutate({
-                                employee,
-                                tripType: "DROP",
-                                otpPurpose: isDropVerified ? "END" : "START",
-                              })
-                            }
-                            disabled={dropOtpDisabled}
-                          >
-                            <KeyRound size={16} className="shrink-0 sm:hidden" />
-                            <KeyRound size={17} className="hidden shrink-0 sm:block" />
-                            <span className="truncate">
-                              {isDropVerified ? "Send End Drop OTP" : "Send Drop OTP"}
-                            </span>
-                          </button>
-
-                          <button
-                            type="button"
-                            className="
-                              inline-flex min-h-9 items-center justify-center gap-1
-                              rounded-lg border border-blue-300 bg-white px-1
-                              text-[10px] font-bold text-blue-800 shadow-sm
-                              transition hover:bg-blue-50 active:scale-[0.98]
-                              disabled:cursor-not-allowed disabled:opacity-50
-                              sm:min-h-10 sm:gap-1.5 sm:text-xs
-                            "
-                            onClick={() => {
-                              const next = nextOtp(employee, generatedEndOtpIds);
-                              if (next) setOtpModal(next);
-                            }}
-                            disabled={
-                              !employee.rosterStatusImported ||
-                              !otpAvailable ||
-                              (employee.transportRequestStatus === "APPROVED" &&
-                                employee.transportRequestType === "PICKUP_DISCONTINUATION") ||
-                              employee.calledInformed ||
-                              verifyOtpMutation.isPending
-                            }
-                          >
-                            <CheckCircle2 size={16} className="shrink-0 sm:hidden" />
-                            <CheckCircle2 size={17} className="hidden shrink-0 sm:block" />
-                            <span className="truncate">Verify OTP</span>
+                            <Navigation size={15} /> Scan Employee QR
                           </button>
 
                           <button
@@ -937,118 +753,17 @@ export const DriverDashboard = () => {
       </div>
 
       {/* =========================================================
-          OTP MODAL — Bottom sheet on mobile, centered on desktop
+          QR SCANNER — Bottom sheet on mobile, centered on desktop
       ========================================================= */}
-      {otpModal ? (
-        <div
-          className="
-            fixed inset-0 z-50 flex items-end justify-center
-            bg-slate-900/60 backdrop-blur-sm
-            sm:items-center sm:p-4
-          "
-          onClick={() => setOtpModal(null)}
-        >
-          <form
-            className="
-              max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white
-              p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]
-              shadow-2xl
-              sm:max-w-md sm:rounded-2xl sm:p-6 sm:pb-6
-            "
-            onClick={(event) => event.stopPropagation()}
-            onSubmit={(event) => {
-              event.preventDefault();
-              verifyOtpMutation.mutate({ ...otpModal, code: otp, locationText: manualLocation });
-            }}
-          >
-            {/* Drag handle (mobile only) */}
-            <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-300 sm:hidden" />
-
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="text-lg font-bold text-slate-900 sm:text-xl">
-                  Verify {otpModal.otpPurpose === "END" ? "End " : otpModal.tripType === "DROP" ? "Start " : ""}
-                  {otpModal.tripType === "PICKUP" ? "Pickup" : "Drop"} OTP
-                </h2>
-                <p className="mt-1 break-words text-sm font-medium text-slate-500">
-                  {otpModal.employee.employee.name}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="shrink-0 rounded-full p-1.5 text-slate-500 transition hover:bg-slate-100"
-                onClick={() => setOtpModal(null)}
-                aria-label="Close"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="mt-4 grid gap-3">
-              <label className="grid gap-1">
-                <span className="text-sm font-semibold text-slate-900">OTP</span>
-                <input
-                  className="
-                    h-14 w-full rounded-lg border border-blue-200 bg-white px-4
-                    text-center text-2xl font-bold tracking-[0.4em] text-slate-900
-                    focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/20
-                  "
-                  value={otp}
-                  onChange={(event) => setOtp(event.target.value.replace(/\D/g, ""))}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  autoFocus
-                />
-              </label>
-
-              <label className="grid gap-1">
-                <span className="text-sm font-semibold text-slate-900">
-                  Manual location if GPS is unavailable
-                </span>
-                <input
-                  className="
-                    h-12 w-full rounded-lg border border-blue-200 bg-white px-4
-                    text-sm font-medium text-slate-900
-                    focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/20
-                  "
-                  value={manualLocation}
-                  onChange={(event) => setManualLocation(event.target.value)}
-                  placeholder="Current stop or area"
-                />
-              </label>
-            </div>
-
-            <div className="mt-5 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                className="
-                  inline-flex min-h-12 items-center justify-center
-                  rounded-lg border border-slate-300 bg-white px-4
-                  text-sm font-semibold text-slate-700
-                  transition hover:bg-slate-50 active:scale-[0.98]
-                "
-                onClick={() => setOtpModal(null)}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="
-                  inline-flex min-h-12 items-center justify-center
-                  rounded-lg bg-blue-600 px-4 text-sm font-bold text-white shadow-md shadow-blue-500/25
-                  transition hover:bg-blue-700 hover:shadow-lg hover:shadow-blue-500/30 active:scale-[0.98]
-                  disabled:cursor-not-allowed disabled:opacity-50
-                "
-                disabled={verifyOtpMutation.isPending || !otp.trim()}
-              >
-                {verifyOtpMutation.isPending ? "Verifying..." : "Verify"}
-              </button>
-            </div>
-          </form>
+      {scanOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4" role="dialog" aria-modal="true" onClick={() => setScanOpen(false)}>
+          <div className="w-full max-w-lg rounded-2xl bg-white p-4 shadow-2xl sm:p-6" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between"><div><h2 className="text-lg font-bold text-slate-900">Scan employee QR</h2><p className="text-xs text-slate-500">Center the employee’s active QR code in the camera.</p></div><button type="button" onClick={() => setScanOpen(false)} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Close scanner"><X size={20} /></button></div>
+            {scanQrMutation.isPending ? <div className="rounded-xl bg-blue-50 p-6 text-center text-sm font-semibold text-blue-800">Checking QR and saving scan…</div> : <DriverQrCamera onScan={(token) => scanQrMutation.mutate(token)} onError={setScanError} />}
+            {scanError ? <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-700">{scanError}</p> : null}
+          </div>
         </div>
       ) : null}
-
       {/* =========================================================
           INFORMED MODAL — Bottom sheet on mobile
       ========================================================= */}

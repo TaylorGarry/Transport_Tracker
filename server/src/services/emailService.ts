@@ -42,7 +42,7 @@ export const sendEmail = async (message: EmailMessage) => {
 
   const to = normalizeEmail(message.to);
   const text = message.text?.trim() || "";
-  const subject = message.subject?.trim() || "Transport OTP";
+  const subject = message.subject?.trim() || "Transport Update";
 
   console.log("[EMAIL_SERVICE] Message:", {
     to,
@@ -117,7 +117,7 @@ export const sendEmail = async (message: EmailMessage) => {
     // Step 2: Prepare email
     const htmlContent = message.html || `
       <div style="font-family: Arial, sans-serif; line-height: 1.6; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 10px; background-color: #f9f9f9;">
-        <h2 style="color: #333; margin-bottom: 20px;">🚌 Transport OTP</h2>
+        <h2 style="color: #333; margin-bottom: 20px;">🚌 Transport Update</h2>
         <div style="background-color: #fff; padding: 20px; border-radius: 8px; border-left: 4px solid #4CAF50;">
           ${text.replace(/\n/g, "<br>")}
         </div>

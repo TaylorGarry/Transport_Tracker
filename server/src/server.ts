@@ -1,13 +1,13 @@
 import { app } from "./app";
 import { connectDatabase } from "./config/database";
 import { env } from "./config/env";
-import { startAutomaticOtpService } from "./services/automaticOtpService";
+// import { startAutomaticOtpService } from "./services/automaticOtpService";
 
 const start = async (): Promise<void> => {
   await connectDatabase();
   app.listen(env.port, () => {
     console.log(`Server running on port ${env.port}`);
-    console.log("[OTP_TRACE] Server runtime fingerprint", {
+    console.log("Server runtime fingerprint", {
       pid: process.pid,
       parentPid: process.ppid,
       cwd: process.cwd(),
@@ -15,8 +15,8 @@ const start = async (): Promise<void> => {
       nodeVersion: process.version,
       startedAt: new Date().toISOString(),
     });
-    startAutomaticOtpService();
-    console.log("Automatic OTP scheduler started (15 minutes before pickup/drop time).");
+    // Legacy OTP generation is paused while the QR flow is active.
+    // startAutomaticOtpService();
   });
 };
 
