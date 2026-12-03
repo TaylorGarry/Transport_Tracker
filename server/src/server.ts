@@ -1,6 +1,7 @@
 import { app } from "./app";
 import { connectDatabase } from "./config/database";
 import { env } from "./config/env";
+import { startTransportQrExpiryService } from "./services/transportQrExpiryService";
 // import { startAutomaticOtpService } from "./services/automaticOtpService";
 
 const start = async (): Promise<void> => {
@@ -15,6 +16,7 @@ const start = async (): Promise<void> => {
       nodeVersion: process.version,
       startedAt: new Date().toISOString(),
     });
+    startTransportQrExpiryService();
     // Legacy OTP generation is paused while the QR flow is active.
     // startAutomaticOtpService();
   });

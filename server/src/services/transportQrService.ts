@@ -6,6 +6,7 @@ import { env } from "../config/env";
 import { EmployeeTransportEvent } from "../models/EmployeeTransportEvent";
 import { getTaskManagerUserModel } from "../models/TaskManagerUser";
 import { RosterAssignment, type LocationCapture } from "../models/RosterAssignment";
+import { TripRecord } from "../models/TripRecord";
 import { TransportQrToken, type QrStage } from "../models/TransportQrToken";
 import type { AuthUser } from "../models/User";
 import { ApiError } from "../utils/apiError";
@@ -42,7 +43,39 @@ const stageLocationProperty = (stage: QrStage) => ({
   END_DROP: "endDropLocation",
 } as const)[stage];
 
-const closeExpiredStages = async (assignment: any) => {
+const markStageNa = async (assignment: any, stage: QrStage, reason: string) => {
+  if (isStageClosed(assignment, stage)) return false;
+  let scheduledAt: Date | undefined;
+  try { scheduledAt = stageDate(assignment, stage); } catch { /* a stage without a schedule has no expiry record */ }
+  const info = STAGE_INFO[stage];
+  const marker = { locationText: "NA", address: "NA" };
+  assignment[stageLocationProperty(stage)] = marker;
+  await EmployeeTransportEvent.create({
+    assignmentId: assignment._id,
+    rosterId: (assignment.rosterId as any)._id ?? assignment.rosterId,
+    rosterDate: assignment.rosterDate,
+    employeeId: assignment.employeeId,
+    driverId: assignment.driverId,
+    cabId: assignment.cabId,
+    routeId: assignment.routeId,
+    shiftId: assignment.shiftId,
+    tripType: info.tripType,
+    eventType: eventTypeForStage(stage),
+    location: marker,
+    details: { qrData: { stage, status: "NA", reason, ...(scheduledAt ? { scheduledAt: scheduledAt.toISOString() } : {}) } },
+  });
+  return true;
+};
+
+export const closeUnscannedTripStartStage = async (assignment: any, tripType: "PICKUP" | "DROP") => {
+  const stage: QrStage = tripType === "PICKUP" ? "START_PICKUP" : "START_DROP";
+  if (await markStageNa(assignment, stage, `${tripType} trip ended before this QR stage was scanned`)) {
+    await assignment.save();
+    await rebuildDailyTransportRecordForAssignment(String(assignment._id));
+  }
+};
+
+export const closeExpiredStages = async (assignment: any) => {
   const now = new Date();
   let changed = false;
   for (const stage of ["START_PICKUP", "END_PICKUP", "START_DROP", "END_DROP"] as QrStage[]) {
@@ -50,29 +83,27 @@ const closeExpiredStages = async (assignment: any) => {
     let scheduledAt: Date;
     try { scheduledAt = stageDate(assignment, stage); } catch { continue; }
     if (now.getTime() <= scheduledAt.getTime() + STAGE_WINDOW_MS) continue;
-    const info = STAGE_INFO[stage];
-    const marker = { locationText: "NA", address: "NA" };
-    assignment[stageLocationProperty(stage)] = marker;
-    const eventType = eventTypeForStage(stage);
-    await EmployeeTransportEvent.create({
-      assignmentId: assignment._id,
-      rosterId: (assignment.rosterId as any)._id ?? assignment.rosterId,
-      rosterDate: assignment.rosterDate,
-      employeeId: assignment.employeeId,
-      driverId: assignment.driverId,
-      cabId: assignment.cabId,
-      routeId: assignment.routeId,
-      shiftId: assignment.shiftId,
-      tripType: info.tripType,
-      eventType,
-      location: marker,
-      details: { qrData: { stage, status: "NA", reason: "No action was done within the scheduled window", scheduledAt: scheduledAt.toISOString() } },
-    });
-    changed = true;
+    changed = await markStageNa(assignment, stage, "No action was done within the scheduled window") || changed;
   }
   if (changed) {
     await assignment.save();
     await rebuildDailyTransportRecordForAssignment(String(assignment._id));
+  }
+};
+
+const assertTripStatusForStage = async (assignment: any, stage: QrStage) => {
+  const trip = await TripRecord.findOne({
+    rosterDate: assignment.rosterDate,
+    shiftId: assignment.shiftId,
+    driverId: assignment.driverId,
+    cabId: assignment.cabId,
+    routeId: assignment.routeId,
+    tripType: STAGE_INFO[stage].tripType,
+  }).select("status");
+  const requiredTripStatus = stage === "START_PICKUP" || stage === "START_DROP" ? "IN_PROGRESS" : "COMPLETED";
+  if (trip?.status !== requiredTripStatus) {
+    const action = requiredTripStatus === "IN_PROGRESS" ? "start" : "end";
+    throw new ApiError(400, `The driver must ${action} the ${STAGE_INFO[stage].tripType.toLowerCase()} trip before this QR stage.`, "QR_TRIP_ACTION_REQUIRED");
   }
 };
 
@@ -136,6 +167,7 @@ export const issueEmployeeQr = async (assignmentId: string, stage: QrStage, supp
   const assignment = await validateAssignmentForQr(assignmentId, actor);
   await closeExpiredStages(assignment);
   if (!stageAllowed(assignment, stage)) throw new ApiError(400, "This QR stage is not available yet or has already been completed.", "QR_STAGE_NOT_AVAILABLE");
+  await assertTripStatusForStage(assignment, stage);
   const now = new Date();
   const scheduledAt = stageDate(assignment, stage);
   const windowStart = scheduledAt.getTime() - STAGE_WINDOW_MS;
@@ -199,6 +231,8 @@ export const scanTransportQr = async (token: string, suppliedDriverLocation: Loc
   const currentLocation = assignment[STAGE_INFO[stage].locationField];
   if (payload.scheduledAt !== scheduledAt.toISOString() || payload.location !== currentLocation) throw new ApiError(400, "This QR no longer matches the roster details. Ask the employee to open a fresh code.", "QR_ROSTER_CHANGED");
   if (Math.abs(Date.now() - scheduledAt.getTime()) > STAGE_WINDOW_MS) throw new ApiError(400, "The scheduled window for this QR has closed.", "QR_OUTSIDE_STAGE_WINDOW");
+
+  await assertTripStatusForStage(assignment, stage);
 
   const tokenRecord = await TransportQrToken.findOneAndUpdate(
     { jti: String(payload.jti), assignmentId: assignment._id, employeeId: assignment.employeeId, driverId: assignment.driverId, stage, consumedAt: null, expiresAt: { $gt: new Date() } },

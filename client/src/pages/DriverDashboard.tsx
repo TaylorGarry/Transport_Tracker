@@ -107,6 +107,27 @@ const tripPayload = (group: DriverDashboardGroup, tripType: TripType) => ({
   tripType,
 });
 
+const stageClosed = (location?: { timestamp?: string; locationText?: string }) =>
+  Boolean(location?.timestamp || location?.locationText === "NA");
+
+const canScanEmployeeQr = (
+  employee: DashboardEmployee,
+  group: DriverDashboardGroup & { pickupTripStatus?: string; dropTripStatus?: string },
+) => {
+  const endPickup = employee.endPickupLocation;
+  const endDrop = employee.endDropLocation;
+  const pickupStarted = stageClosed(employee.startPickupLocation);
+  const pickupEnded = stageClosed(endPickup);
+  const dropStarted = stageClosed(employee.startDropLocation);
+  const dropEnded = stageClosed(endDrop);
+  return (
+    (group.pickupTripStatus === "IN_PROGRESS" && !pickupStarted) ||
+    (group.pickupTripStatus === "COMPLETED" && pickupStarted && !pickupEnded) ||
+    (group.dropTripStatus === "IN_PROGRESS" && pickupEnded && !dropStarted) ||
+    (group.dropTripStatus === "COMPLETED" && dropStarted && !dropEnded)
+  );
+};
+
 const DriverQrCamera = ({ onScan, onError, onReady }: { onScan: (token: string) => void; onError: (message: string) => void; onReady: () => void }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const callbacks = useRef({ onScan, onError, onReady });
@@ -713,7 +734,7 @@ export const DriverDashboard = () => {
                             type="button"
                             className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-blue-300 bg-white px-2 text-xs font-bold text-blue-800 shadow-sm transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
             onClick={() => { setScanError(""); setScanCameraReady(false); setScanOpen(true); }}
-                            disabled={!employee.rosterStatusImported || employee.calledInformed || employee.transportStatus === "NCNS" || scanQrMutation.isPending || (employee.transportRequestStatus === "APPROVED" && employee.transportRequestType === "PICKUP_DISCONTINUATION")}
+                            disabled={!employee.rosterStatusImported || employee.calledInformed || employee.transportStatus === "NCNS" || scanQrMutation.isPending || !canScanEmployeeQr(employee, group as DriverDashboardGroup & { pickupTripStatus?: string; dropTripStatus?: string }) || (employee.transportRequestStatus === "APPROVED" && employee.transportRequestType === "PICKUP_DISCONTINUATION")}
                           >
                             <Navigation size={15} /> Scan Employee QR
                           </button>
