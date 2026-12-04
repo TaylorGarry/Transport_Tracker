@@ -749,7 +749,7 @@ export const RosterManagementPage = () => {
               <div>
                 <h2 className="text-lg font-bold text-slate-900">Group Details</h2>
                 <p className="text-xs text-slate-500">
-                  {formatDate(drawerGroup.date)} • {drawerGroup.route?.routeCode} • {drawerGroup.cab?.cabNumber}
+                  {formatDate(drawerGroup.rosterDate)} • {drawerGroup.route?.routeCode} • {drawerGroup.cab?.cabNumber}
                 </p>
               </div>
               <button
