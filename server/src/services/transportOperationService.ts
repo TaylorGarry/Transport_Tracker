@@ -1,14 +1,18 @@
+import crypto from "node:crypto";
+import mongoose, { type HydratedDocument } from "mongoose";
+import { env } from "../config/env";
 import { EmployeeTransportEvent } from "../models/EmployeeTransportEvent";
 import { RosterAssignment, type LocationCapture } from "../models/RosterAssignment";
+//import { TransportOtp, type TransportOtpAttrs } from "../models/TransportOtp";
 import { TransportRequest } from "../models/TransportRequest";
 import { TripRecord, type TripType } from "../models/TripRecord";
 import { WeeklyRoster } from "../models/WeeklyRoster"; 
 import { ApiError } from "../utils/apiError";
 import { logAudit } from "./auditService";
 import { rebuildDailyTransportRecordForAssignment } from "./dailyTransportService";
-import { getBusinessRules } from "./settingsService";
-import { closeExpiredStages, closeUnscannedTripStartStage } from "./transportQrService";
-import { requiresTransport } from "./transportRules";
+import { sendEmail } from "./emailService";
+import { getBusinessRules, isOfficeIp } from "./settingsService";
+import { deriveCompletedTransportStatus, requiresTransport } from "./transportRules";
 import {
   findTaskManagerEmployeeIdsBySearch,
   getTaskManagerEmployeeByIdentifier,
@@ -18,8 +22,10 @@ import type { AuthUser } from "../models/User";
 import type {
   CreateTransportRequestInput,
   EmployeeInformedInput,
+  // GenerateOtpInput,
   ReviewTransportRequestInput,
   StartTripInput,
+  // VerifyOtpInput,
 } from "../validators/transportSchemas";
 
 console.log("[TRANSPORT_SERVICE] Module loaded at", new Date().toISOString());
@@ -41,23 +47,24 @@ const requiresAssignedTransport = (assignment: {
   rosterStatus: Parameters<typeof requiresTransport>[0];
   transportStatus: string;
   exceptionReason?: string;         
+  pickupOtpStatus: string;
+  dropOtpStatus: string;
 }): boolean => {
   if (requiresTransport(assignment.rosterStatus) || assignment.transportStatus === "CAB_ARRANGED") return true;
 
  
   return Boolean(assignment.exceptionReason?.toLowerCase().includes("cab reassignment approved"));
 };
-// const hashOtp = (otp: string) => crypto.createHmac("sha256", env.jwtSecret).update(otp).digest("hex");
-// const OTP_VALIDITY_MS = 2 * 60 * 60 * 1000;
-// const otpGenerationInFlight = new Map<string, Promise<any>>();
-// const generateNumericOtp = (length: number) => {
-//   const min = 10 ** (length - 1);
-//   const max = 10 ** length - 1;
-//   return String(crypto.randomInt(min, max));
-// };
-//
-// console.log("[TRANSPORT_SERVICE] Helper functions defined");
+const hashOtp = (otp: string) => crypto.createHmac("sha256", env.jwtSecret).update(otp).digest("hex");
+const OTP_VALIDITY_MS = 2 * 60 * 60 * 1000;
+const otpGenerationInFlight = new Map<string, Promise<any>>();
+const generateNumericOtp = (length: number) => {
+  const min = 10 ** (length - 1);
+  const max = 10 ** length - 1;
+  return String(crypto.randomInt(min, max));
+};
 
+console.log("[TRANSPORT_SERVICE] Helper functions defined");
 
 const assertPublished = async (rosterId: string) => {
   console.log("[TRANSPORT_SERVICE] assertPublished() called for rosterId:", rosterId);
@@ -187,22 +194,21 @@ const createEmployeeEvent = async (assignment: any, input: {
   });
 };
 
-// const reverseGeocode = async (latitude: number, longitude: number): Promise<string | undefined> => {
-//   try {
-//     const query = new URLSearchParams({ format: "jsonv2", lat: String(latitude), lon: String(longitude) });
-//     const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${query}`, {
-//       headers: { "User-Agent": "TransportTracker/1.0" },
-//       signal: AbortSignal.timeout(2500),
-//     });
-//     if (!response.ok) return undefined;
-//     const result = (await response.json()) as { display_name?: string };
-//     return result.display_name?.trim() || undefined;
-//   } catch {
-//     return undefined;
-//   }
-// };
-//
-//
+const reverseGeocode = async (latitude: number, longitude: number): Promise<string | undefined> => {
+  try {
+    const query = new URLSearchParams({ format: "jsonv2", lat: String(latitude), lon: String(longitude) });
+    const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${query}`, {
+      headers: { "User-Agent": "TransportTracker/1.0" },
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!response.ok) return undefined;
+    const result = (await response.json()) as { display_name?: string };
+    return result.display_name?.trim() || undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 export const startTrip = async (input: StartTripInput, actor: AuthUser, ip?: string) => {
   console.log("[TRANSPORT_SERVICE] startTrip() called:", {
     actorId: actor.id,
@@ -213,6 +219,11 @@ export const startTrip = async (input: StartTripInput, actor: AuthUser, ip?: str
 
   const assignments = await findDriverGroupAssignments(input, actor.id);
   console.log("[TRANSPORT_SERVICE] Found assignments for trip:", assignments.length);
+
+  if (input.tripType === "DROP" && !(await isOfficeIp(ip))) {
+    console.error("[TRANSPORT_SERVICE] Office IP required for drop trip");
+    throw new ApiError(403, "Please reach the office to start the drop trip.", "OFFICE_IP_REQUIRED");
+  }
 
   const first = assignments[0];
   const tripFilter = {
@@ -283,6 +294,11 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
   const assignments = await findDriverGroupAssignments(input, actor.id);
   console.log("[TRANSPORT_SERVICE] Found assignments for trip end:", assignments.length);
 
+  if (input.tripType === "PICKUP" && !(await isOfficeIp(ip))) {
+    console.error("[TRANSPORT_SERVICE] Office IP required for pickup trip end");
+    throw new ApiError(403, "Please reach the offi ce to end this trip.", "OFFICE_IP_REQUIRED");
+  }
+
   const first = assignments[0];
   const trip = await TripRecord.findOne({
     rosterDate: first.rosterDate,
@@ -309,29 +325,27 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
     if (!requiresAssignedTransport(assignment)) continue;
     console.log("[TRANSPORT_SERVICE] Processing assignment:", assignment._id.toString());
 
-    await closeExpiredStages(assignment);
-    await closeUnscannedTripStartStage(assignment, input.tripType);
-
     if (input.tripType === "PICKUP") {
-      if (!assignment.startPickupLocation?.timestamp && !assignment.calledInformed) {
+      if (assignment.pickupOtpStatus !== "VERIFIED" && !assignment.calledInformed) {
         console.log("[TRANSPORT_SERVICE] Creating NCNS for assignment:", assignment._id.toString());
         assignment.transportStatus = "NCNS";
         assignment.ncnsTimestamp = new Date();
         assignment.pickupStatus = "SKIPPED";
         assignment.dropStatus = "NOT_REQUIRED";
+        assignment.dropOtpStatus = "NOT_REQUIRED";
         await createEmployeeEvent(assignment, {
           eventType: "NCNS_CREATED",
           tripType: "PICKUP",
           tripId: trip._id.toString(),
           ip,
           createdBy: actor.id,
-          details: { reason: "No pickup QR scan and no informed exception." },
+          details: { reason: "No pickup OTP and no informed exception." },
         });
-      } else if (assignment.startPickupLocation?.timestamp) {
+      } else if (assignment.pickupOtpStatus === "VERIFIED") {
         console.log("[TRANSPORT_SERVICE] Pickup completed for assignment:", assignment._id.toString());
         assignment.pickupStatus = "COMPLETED";
       }
-    } else if (assignment.startDropLocation?.timestamp) {
+    } else if (assignment.dropOtpStatus === "VERIFIED") {
       console.log("[TRANSPORT_SERVICE] Drop completed for assignment:", assignment._id.toString());
       assignment.dropStatus = "COMPLETED";
     }
@@ -547,7 +561,7 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
 //     actorId: actor.id,
 //     ip,
 //   });
-//
+
 //   try {
 //     console.log("[TRANSPORT_SERVICE] Step 1: Ensuring driver assignment...");
 //     const assignment = await ensureDriverAssignment(input.assignmentId, actor.id);
@@ -583,14 +597,14 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
 //       transportStatus: assignment.transportStatus,
 //       employeeId: getIdString(assignment.employeeId),
 //     });
-//
+
 //     console.log("[TRANSPORT_SERVICE] Step 2: Checking if transport is required...");
 //     if (!requiresAssignedTransport(assignment)) {
 //       console.error("[TRANSPORT_SERVICE] ✗ Transport not required for this roster status");
 //       throw new ApiError(400, "OTP is not required for this roster status.", "OTP_NOT_REQUIRED");
 //     }
 //     console.log("[TRANSPORT_SERVICE] ✓ Transport is required");
-//
+
 //     // Covers reassignments approved before this flow was introduced, whose
 //     // original WO/leave state may still have NOT_REQUIRED leg statuses.
 //     if (assignment.transportStatus === "CAB_ARRANGED") {
@@ -613,247 +627,247 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
 //       }
 //       if (assignmentUpdated) await assignment.save();
 //     }
-//
-//     console.log("[TRANSPORT_SERVICE] Step 3: Checking exceptions...");
-//     if (assignment.transportStatus === "NCNS" || assignment.calledInformed) {
-//       console.error("[TRANSPORT_SERVICE] ✗ Exception exists:", {
-//         transportStatus: assignment.transportStatus,
-//         calledInformed: assignment.calledInformed,
-//       });
-//       throw new ApiError(400, "OTP cannot be generated after an exception or NCNS.", "OTP_NOT_ALLOWED");
-//     }
-//     console.log("[TRANSPORT_SERVICE] ✓ No exceptions found");
-//
-//     const activeOtpQuery = {
-//       assignmentId: assignment._id,
-//       tripType: input.tripType,
-//       otpPurpose,
-//       status: "ACTIVE" as const,
-//     };
-//     const existingActiveOtp = await TransportOtp.findOne(activeOtpQuery).sort({ createdAt: -1, _id: -1 });
-//     if (existingActiveOtp) {
-//       const activeOtp = existingActiveOtp as any;
-//       const existingActiveOtpId = activeOtp._id as mongoose.Types.ObjectId;
-//       const issuedAt = activeOtp.createdAt instanceof Date ? activeOtp.createdAt : new Date();
-//       const enforcedExpiry = new Date(issuedAt.getTime() + OTP_VALIDITY_MS);
-//       if (enforcedExpiry.getTime() <= Date.now()) {
-//         activeOtp.status = "EXPIRED";
-//         await activeOtp.save();
-//       } else {
-//         if (activeOtp.expiresAt.getTime() !== enforcedExpiry.getTime()) {
-//           activeOtp.expiresAt = enforcedExpiry;
-//           await activeOtp.save();
-//         }
-//         // await TransportOtp.updateMany(
-//         //   { ...activeOtpQuery, _id: { $ne: existingActiveOtpId } },
-//         //   { status: "CANCELLED" },
-//         // );
-//         // return {
-//         //   otpId: existingActiveOtpId.toString(),
-//         //   expiresAt: enforcedExpiry,
-//         //   emailSent: false,
-//         // };
-//       }
-//     }
-//
-//     console.log("[TRANSPORT_SERVICE] Step 4: Getting business rules...");
-//     const rules = await getBusinessRules();
-//     console.log("[TRANSPORT_SERVICE] Business rules:", {
-//       otpLength: rules.otpLength,
-//       otpExpiresInMinutes: rules.otpExpiresInMinutes,
-//       otpMaxAttempts: rules.otpMaxAttempts,
-//     });
-//
-//     console.log("[TRANSPORT_SERVICE] Step 5: Generating OTP...");
-//     const otp = generateNumericOtp(rules.otpLength);
-//     console.log("[TRANSPORT_SERVICE] ✓ OTP generated:", {
-//       length: otp.length,
-//     });
-//
-//     console.log("[TRANSPORT_SERVICE] Step 6: Cancelling old OTPs...");
-//     await TransportOtp.updateMany(
-//       { assignmentId: assignment._id, tripType: input.tripType, otpPurpose, status: "ACTIVE" },
-//       { status: "CANCELLED" }
-//     );
-//     console.log("[TRANSPORT_SERVICE] ✓ Old OTPs cancelled");
-//
-//     console.log("[TRANSPORT_SERVICE] Step 7: Creating new OTP record...");
-//     let record: HydratedDocument<TransportOtpAttrs>;
-//     // try {
-//     //   record = await TransportOtp.create({
-//     //     assignmentId: assignment._id,
-//     //     rosterId: assignment.rosterId,
-//     //     employeeId: getIdString(assignment.employeeId),
-//     //     driverId: actor.id,
-//     //     tripType: input.tripType,
-//     //     otpPurpose,
-//     //     otpHash: hashOtp(otp),
-//     //     expiresAt: new Date(Date.now() + OTP_VALIDITY_MS),
-//     //     attempts: 0,
-//     //     maxAttempts: rules.otpMaxAttempts,
-//     //     status: "ACTIVE",
-//     //   });
-//     // } catch (error) {
-//     //   if ((error as { code?: number })?.code !== 11000) throw error;
-//
-//     //   const winningOtp = await TransportOtp.findOne(activeOtpQuery).sort({ createdAt: -1, _id: -1 });
-//     //   if (!winningOtp) throw error;
-//     //   return {
-//     //     otpId: winningOtp._id.toString(),
-//     //     expiresAt: winningOtp.expiresAt,
-//     //     emailSent: false,
-//     //   };
-//     // }
-//     // console.log("[TRANSPORT_SERVICE] ✓ OTP record created:", {
-//     //   otpId: record._id.toString(),
-//     //   expiresAt: record.expiresAt,
-//     // });
-//
-//    
-//     const employeeEmail = employee.email.trim();
-//      
-//     console.log("[TRANSPORT_SERVICE] Step 8: Preparing email...");
-//       console.log("[TRANSPORT_SERVICE] Employee details:", {
-//       employeeId: getIdString(assignment.employeeId),
-//       email: employee.email,
-//       normalizedEmail: employeeEmail,
-//       name: employee.name,
-//     });
-//
-//     console.log("[TRANSPORT_SERVICE] SMTP Config:", {
-//       host: env.smtp?.host,
-//       port: env.smtp?.port,
-//       user: env.smtp?.user,
-//       hasPass: Boolean(env.smtp?.pass),
-//       passLength: env.smtp?.pass?.length,
-//     });
-//
-//     let emailError: string | undefined;
-//     let emailResult: any = null;
-//     
-//     // 🔥 CRITICAL: Email send karo pehle
-//     console.log("[TRANSPORT_SERVICE] 📧 SENDING EMAIL BEFORE STATUS UPDATE...");
-//     
-//     try {
-//       const otpLabel = otpPurpose === "END"
-//         ? `End ${input.tripType === "PICKUP" ? "Pickup" : "Drop"}`
-//         : input.tripType === "PICKUP" ? "Pickup" : "Start Drop";
-//       const emailSubject = `${otpLabel} Transport OTP [${record._id.toString()}]`;
-//       const emailText = `Your ${otpLabel.toLowerCase()} transport OTP is: ${otp}\n\nThis OTP expires in 2 hours.\n\nPlease do not share this OTP with anyone.`;
-//       
-//       console.log("[OTP_TRACE] Email send starting", {
-//         at: new Date().toISOString(),
-//         pid: process.pid,
-//         sourceFile: __filename,
-//         assignmentId: input.assignmentId,
-//         tripType: input.tripType,
-//         otpPurpose,
-//         validityHours: OTP_VALIDITY_MS / (60 * 60 * 1000),
-//         to: employeeEmail,
-//         subject: emailSubject,
-//       });
-//
-//       emailResult = await sendEmail({
-//         to: employeeEmail,
-//         subject: emailSubject,
-//         text: emailText,
-//       });
-//
-//       console.log("[TRANSPORT_SERVICE] ✅ Email sent successfully!");
-//       console.log("[TRANSPORT_SERVICE] Email result:", {
-//         messageId: emailResult.messageId,
-//         response: emailResult.response,
-//         accepted: emailResult.accepted,
-//         rejected: emailResult.rejected,
-//       });
-//       console.log("[OTP_TRACE] Email accepted by SMTP", {
-//         at: new Date().toISOString(),
-//         pid: process.pid,
-//         assignmentId: input.assignmentId,
-//         tripType: input.tripType,
-//         otpPurpose,
-//         subject: emailSubject,
-//         messageId: emailResult.messageId,
-//       });
-//       
-//     } catch (error) {
-//       emailError = error instanceof Error ? error.message : "Email delivery failed.";
-//       console.error("[TRANSPORT_SERVICE] ❌ Email failed!");
-//       console.error("[TRANSPORT_SERVICE] Email error details:", {
-//         error: emailError,
-//         stack: error instanceof Error ? error.stack : undefined,
-//         code: (error as any).code,
-//         command: (error as any).command,
-//         response: (error as any).response,
-//         responseCode: (error as any).responseCode,
-//         to: employeeEmail,
-//       });
-//       
-//       // 🔥 FIX: Agar email fail ho, toh OTP status MAT UPDATE KARO
-//       await TransportOtp.findByIdAndUpdate(record._id, { status: "CANCELLED" });
-//       if (input.tripType === "PICKUP") {
-//         assignment.pickupOtpStatus = "FAILED";
-//       } else {
-//         assignment.dropOtpStatus = "FAILED";
-//       }
-//       await assignment.save();
-//       throw new ApiError(500, `Email delivery failed: ${emailError}`, "EMAIL_FAILED");
-//     }
-//
-//     // 🔥 FIX: Email send hone ke BAAD hi status update karo
-//     console.log("[TRANSPORT_SERVICE] Step 9: Updating assignment status (AFTER email success)...");
-//     if (otpPurpose === "END") {
-//       console.log("[TRANSPORT_SERVICE] End OTP generated; start OTP status unchanged");
-//     } else if (input.tripType === "PICKUP") {
-//       assignment.pickupOtpStatus = "GENERATED";
-//       console.log("[TRANSPORT_SERVICE] ✓ Pickup OTP status set to GENERATED");
-//     } else {
-//       assignment.dropOtpStatus = "GENERATED";
-//       console.log("[TRANSPORT_SERVICE] ✓ Drop OTP status set to GENERATED");
-//     }
-//     await assignment.save();
-//     console.log("[TRANSPORT_SERVICE] ✓ Assignment saved");
-//
-//     console.log("[TRANSPORT_SERVICE] Step 10: Creating employee event...");
-//     await createEmployeeEvent(assignment, {
-//       eventType: "OTP_GENERATED",
-//       tripType: input.tripType,
-//       ip,
-//       createdBy: actor.id,
-//     });
-//     console.log("[TRANSPORT_SERVICE] ✓ Employee event created");
-//
-//     console.log("[TRANSPORT_SERVICE] Step 11: Logging audit...");
-//     await logAudit({
-//       actor,
-//       action: "OTP_GENERATED",
-//       entity: "RosterAssignment",
-//       entityId: assignment._id.toString(),
-//       ip,
-//     });
-//     console.log("[TRANSPORT_SERVICE] ✓ Audit logged");
-//
-//     console.log("[TRANSPORT_SERVICE] Step 12: Rebuilding daily transport record...");
-//     await rebuildDailyTransportRecordForAssignment(assignment._id.toString());
-//     console.log("[TRANSPORT_SERVICE] ✓ Daily transport record rebuilt");
-//
-//     // const result = {
-//     //   otpId: record._id.toString(),
-//     //   expiresAt: record.expiresAt,
-//     //   emailSent: true,
-//     //   emailResult,
-//     // };
-//
-//     // console.log("[TRANSPORT_SERVICE] ========== generateOtp() SUCCESS ==========");
-//     // console.log("[TRANSPORT_SERVICE] Result:", result);
-//     
-//     // console.log("[TRANSPORT_SERVICE] OTP sent:", {
-//     //   employeeEmail,
-//     //   assignmentId: assignment._id.toString(),
-//     // });
-//
-//     // return result;
-//     
+
+    // console.log("[TRANSPORT_SERVICE] Step 3: Checking exceptions...");
+    // if (assignment.transportStatus === "NCNS" || assignment.calledInformed) {
+    //   console.error("[TRANSPORT_SERVICE] ✗ Exception exists:", {
+    //     transportStatus: assignment.transportStatus,
+    //     calledInformed: assignment.calledInformed,
+    //   });
+    //   throw new ApiError(400, "OTP cannot be generated after an exception or NCNS.", "OTP_NOT_ALLOWED");
+    // }
+    // console.log("[TRANSPORT_SERVICE] ✓ No exceptions found");
+
+    // const activeOtpQuery = {
+    //   assignmentId: assignment._id,
+    //   tripType: input.tripType,
+    //   otpPurpose,
+    //   status: "ACTIVE" as const,
+    // };
+    // const existingActiveOtp = await TransportOtp.findOne(activeOtpQuery).sort({ createdAt: -1, _id: -1 });
+    // if (existingActiveOtp) {
+    //   const activeOtp = existingActiveOtp as any;
+    //   const existingActiveOtpId = activeOtp._id as mongoose.Types.ObjectId;
+    //   const issuedAt = activeOtp.createdAt instanceof Date ? activeOtp.createdAt : new Date();
+    //   const enforcedExpiry = new Date(issuedAt.getTime() + OTP_VALIDITY_MS);
+    //   if (enforcedExpiry.getTime() <= Date.now()) {
+    //     activeOtp.status = "EXPIRED";
+    //     await activeOtp.save();
+    //   } else {
+    //     if (activeOtp.expiresAt.getTime() !== enforcedExpiry.getTime()) {
+    //       activeOtp.expiresAt = enforcedExpiry;
+    //       await activeOtp.save();
+    //     }
+    //     // await TransportOtp.updateMany(
+    //     //   { ...activeOtpQuery, _id: { $ne: existingActiveOtpId } },
+    //     //   { status: "CANCELLED" },
+    //     // );
+    //     // return {
+    //     //   otpId: existingActiveOtpId.toString(),
+    //     //   expiresAt: enforcedExpiry,
+    //     //   emailSent: false,
+    //     // };
+    //   }
+    // }
+
+    // console.log("[TRANSPORT_SERVICE] Step 4: Getting business rules...");
+    // const rules = await getBusinessRules();
+    // console.log("[TRANSPORT_SERVICE] Business rules:", {
+    //   otpLength: rules.otpLength,
+    //   otpExpiresInMinutes: rules.otpExpiresInMinutes,
+    //   otpMaxAttempts: rules.otpMaxAttempts,
+    // });
+
+    // console.log("[TRANSPORT_SERVICE] Step 5: Generating OTP...");
+    // const otp = generateNumericOtp(rules.otpLength);
+    // console.log("[TRANSPORT_SERVICE] ✓ OTP generated:", {
+    //   length: otp.length,
+    // });
+
+    // console.log("[TRANSPORT_SERVICE] Step 6: Cancelling old OTPs...");
+    // await TransportOtp.updateMany(
+    //   { assignmentId: assignment._id, tripType: input.tripType, otpPurpose, status: "ACTIVE" },
+    //   { status: "CANCELLED" }
+    // );
+    // console.log("[TRANSPORT_SERVICE] ✓ Old OTPs cancelled");
+
+    // console.log("[TRANSPORT_SERVICE] Step 7: Creating new OTP record...");
+    // let record: HydratedDocument<TransportOtpAttrs>;
+    // try {
+    //   record = await TransportOtp.create({
+    //     assignmentId: assignment._id,
+    //     rosterId: assignment.rosterId,
+    //     employeeId: getIdString(assignment.employeeId),
+    //     driverId: actor.id,
+    //     tripType: input.tripType,
+    //     otpPurpose,
+    //     otpHash: hashOtp(otp),
+    //     expiresAt: new Date(Date.now() + OTP_VALIDITY_MS),
+    //     attempts: 0,
+    //     maxAttempts: rules.otpMaxAttempts,
+    //     status: "ACTIVE",
+    //   });
+    // } catch (error) {
+    //   if ((error as { code?: number })?.code !== 11000) throw error;
+
+    //   const winningOtp = await TransportOtp.findOne(activeOtpQuery).sort({ createdAt: -1, _id: -1 });
+    //   if (!winningOtp) throw error;
+    //   return {
+    //     otpId: winningOtp._id.toString(),
+    //     expiresAt: winningOtp.expiresAt,
+    //     emailSent: false,
+    //   };
+    // }
+    // console.log("[TRANSPORT_SERVICE] ✓ OTP record created:", {
+    //   otpId: record._id.toString(),
+    //   expiresAt: record.expiresAt,
+    // });
+
+   
+    // const employeeEmail = employee.email.trim();
+     
+    // console.log("[TRANSPORT_SERVICE] Step 8: Preparing email...");
+    //   console.log("[TRANSPORT_SERVICE] Employee details:", {
+    //   employeeId: getIdString(assignment.employeeId),
+    //   email: employee.email,
+    //   normalizedEmail: employeeEmail,
+    //   name: employee.name,
+    // });
+
+    // console.log("[TRANSPORT_SERVICE] SMTP Config:", {
+    //   host: env.smtp?.host,
+    //   port: env.smtp?.port,
+    //   user: env.smtp?.user,
+    //   hasPass: Boolean(env.smtp?.pass),
+    //   passLength: env.smtp?.pass?.length,
+    // });
+
+    // let emailError: string | undefined;
+    // let emailResult: any = null;
+    
+    // // 🔥 CRITICAL: Email send karo pehle
+    // console.log("[TRANSPORT_SERVICE] 📧 SENDING EMAIL BEFORE STATUS UPDATE...");
+    
+    // try {
+    //   const otpLabel = otpPurpose === "END"
+    //     ? `End ${input.tripType === "PICKUP" ? "Pickup" : "Drop"}`
+    //     : input.tripType === "PICKUP" ? "Pickup" : "Start Drop";
+    //   const emailSubject = `${otpLabel} Transport OTP [${record._id.toString()}]`;
+    //   const emailText = `Your ${otpLabel.toLowerCase()} transport OTP is: ${otp}\n\nThis OTP expires in 2 hours.\n\nPlease do not share this OTP with anyone.`;
+      
+    //   console.log("[OTP_TRACE] Email send starting", {
+    //     at: new Date().toISOString(),
+    //     pid: process.pid,
+    //     sourceFile: __filename,
+    //     assignmentId: input.assignmentId,
+    //     tripType: input.tripType,
+    //     otpPurpose,
+    //     validityHours: OTP_VALIDITY_MS / (60 * 60 * 1000),
+    //     to: employeeEmail,
+    //     subject: emailSubject,
+    //   });
+
+    //   emailResult = await sendEmail({
+    //     to: employeeEmail,
+    //     subject: emailSubject,
+    //     text: emailText,
+    //   });
+
+    //   console.log("[TRANSPORT_SERVICE] ✅ Email sent successfully!");
+    //   console.log("[TRANSPORT_SERVICE] Email result:", {
+    //     messageId: emailResult.messageId,
+    //     response: emailResult.response,
+    //     accepted: emailResult.accepted,
+    //     rejected: emailResult.rejected,
+    //   });
+    //   console.log("[OTP_TRACE] Email accepted by SMTP", {
+    //     at: new Date().toISOString(),
+    //     pid: process.pid,
+    //     assignmentId: input.assignmentId,
+    //     tripType: input.tripType,
+    //     otpPurpose,
+    //     subject: emailSubject,
+    //     messageId: emailResult.messageId,
+    //   });
+      
+    // } catch (error) {
+    //   emailError = error instanceof Error ? error.message : "Email delivery failed.";
+    //   console.error("[TRANSPORT_SERVICE] ❌ Email failed!");
+    //   console.error("[TRANSPORT_SERVICE] Email error details:", {
+    //     error: emailError,
+    //     stack: error instanceof Error ? error.stack : undefined,
+    //     code: (error as any).code,
+    //     command: (error as any).command,
+    //     response: (error as any).response,
+    //     responseCode: (error as any).responseCode,
+    //     to: employeeEmail,
+    //   });
+      
+      // 🔥 FIX: Agar email fail ho, toh OTP status MAT UPDATE KARO
+      //await TransportOtp.findByIdAndUpdate(record._id, { status: "CANCELLED" });
+    //   if (input.tripType === "PICKUP") {
+    //     assignment.pickupOtpStatus = "FAILED";
+    //   } else {
+    //     assignment.dropOtpStatus = "FAILED";
+    //   }
+    //   await assignment.save();
+    //   throw new ApiError(500, `Email delivery failed: ${emailError}`, "EMAIL_FAILED");
+    // }
+
+    // // 🔥 FIX: Email send hone ke BAAD hi status update karo
+    // console.log("[TRANSPORT_SERVICE] Step 9: Updating assignment status (AFTER email success)...");
+    // if (otpPurpose === "END") {
+    //   console.log("[TRANSPORT_SERVICE] End OTP generated; start OTP status unchanged");
+    // } else if (input.tripType === "PICKUP") {
+    //   assignment.pickupOtpStatus = "GENERATED";
+    //   console.log("[TRANSPORT_SERVICE] ✓ Pickup OTP status set to GENERATED");
+    // } else {
+    //   assignment.dropOtpStatus = "GENERATED";
+    //   console.log("[TRANSPORT_SERVICE] ✓ Drop OTP status set to GENERATED");
+    // }
+    // await assignment.save();
+    // console.log("[TRANSPORT_SERVICE] ✓ Assignment saved");
+
+    // console.log("[TRANSPORT_SERVICE] Step 10: Creating employee event...");
+    // await createEmployeeEvent(assignment, {
+    //   eventType: "OTP_GENERATED",
+    //   tripType: input.tripType,
+    //   ip,
+    //   createdBy: actor.id,
+    // });
+    // console.log("[TRANSPORT_SERVICE] ✓ Employee event created");
+
+    // console.log("[TRANSPORT_SERVICE] Step 11: Logging audit...");
+    // await logAudit({
+    //   actor,
+    //   action: "OTP_GENERATED",
+    //   entity: "RosterAssignment",
+    //   entityId: assignment._id.toString(),
+    //   ip,
+    // });
+    // console.log("[TRANSPORT_SERVICE] ✓ Audit logged");
+
+    // console.log("[TRANSPORT_SERVICE] Step 12: Rebuilding daily transport record...");
+    // await rebuildDailyTransportRecordForAssignment(assignment._id.toString());
+    // console.log("[TRANSPORT_SERVICE] ✓ Daily transport record rebuilt");
+
+    // const result = {
+    //   otpId: record._id.toString(),
+    //   expiresAt: record.expiresAt,
+    //   emailSent: true,
+    //   emailResult,
+    // };
+
+    // console.log("[TRANSPORT_SERVICE] ========== generateOtp() SUCCESS ==========");
+    // console.log("[TRANSPORT_SERVICE] Result:", result);
+    
+    // console.log("[TRANSPORT_SERVICE] OTP sent:", {
+    //   employeeEmail,
+    //   assignmentId: assignment._id.toString(),
+    // });
+
+    // return result;
+    
 //   } catch (error) {
 //     console.error("[TRANSPORT_SERVICE] ========== generateOtp() ERROR ==========");
 //     console.error("[TRANSPORT_SERVICE] Error details:", {
@@ -864,19 +878,19 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
 //     throw error;
 //   }
 // };
-//
+
 // export const generateOtp = (input: GenerateOtpInput, actor: AuthUser, ip?: string) => {
 //   const key = `${input.assignmentId}:${input.tripType}:${input.otpPurpose ?? "AUTO"}`;
 //   const pending = otpGenerationInFlight.get(key);
 //   if (pending) return pending;
-//
+
 //   const generation = generateOtpOnce(input, actor, ip);
 //   otpGenerationInFlight.set(key, generation);
 //   return generation.finally(() => {
 //     if (otpGenerationInFlight.get(key) === generation) otpGenerationInFlight.delete(key);
 //   });
 // };
-//
+
 // export const verifyOtp = async (input: VerifyOtpInput, actor: AuthUser, ip?: string) => {
 //   console.log("[TRANSPORT_SERVICE] verifyOtp() called:", {
 //     assignmentId: input.assignmentId,
@@ -885,65 +899,65 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
 //     actorId: actor.id,
 //     ip,
 //   });
-//
-//   const assignment = await ensureDriverAssignment(input.assignmentId, actor.id);
-//   assertRosterStatusImported(assignment);
-//   const otpPurpose = input.otpPurpose ?? (
-//     input.tripType === "PICKUP"
-//       ? assignment.pickupOtpStatus === "VERIFIED" ? "END" : "START"
-//       : assignment.dropOtpStatus === "VERIFIED" ? "END" : "START"
-//   );
-//   console.log("[TRANSPORT_SERVICE] Assignment found for verification");
-//
-//   const otp = await TransportOtp.findOne({ assignmentId: assignment._id, tripType: input.tripType, otpPurpose, status: "ACTIVE" }).select("+otpHash");
-//   if (!otp) {
-//     console.error("[TRANSPORT_SERVICE] Active OTP not found");
-//     throw new ApiError(404, "Active OTP not found.", "OTP_NOT_FOUND");
-//   }
-//
-//   // console.log("[TRANSPORT_SERVICE] OTP found:", {
-//   //   otpId: otp._id.toString(),
-//   //   tripType: otp.tripType,
-//   //   otpPurpose: otp.otpPurpose,
-//   //   expiresAt: otp.expiresAt,
-//   //   attempts: otp.attempts,
-//   //   maxAttempts: otp.maxAttempts,
-//   // });
-//
-//   if (otp.expiresAt.getTime() <= Date.now()) {
-//     otp.status = "EXPIRED";
-//     await otp.save();
-//     throw new ApiError(400, "OTP has expired. Generate a new OTP.", "OTP_EXPIRED");
-//   }
-//
-//   console.log("[TRANSPORT_SERVICE] Verifying OTP...");
-//   if (otp.otpHash !== hashOtp(input.otp)) {
-//     console.log("[TRANSPORT_SERVICE] ❌ Invalid OTP provided");
-//     otp.attempts += 1;
-//     if (otp.attempts >= otp.maxAttempts) {
-//       console.log("[TRANSPORT_SERVICE] OTP locked due to max attempts");
-//       otp.status = "LOCKED";
-//     }
-//     await otp.save();
-//     if (otp.status === "LOCKED" && otpPurpose !== "END") {
-//       if (input.tripType === "PICKUP") assignment.pickupOtpStatus = "FAILED";
-//       else assignment.dropOtpStatus = "FAILED";
-//       await assignment.save();
-//     }
-//     await createEmployeeEvent(assignment, { eventType: "OTP_FAILED", tripType: input.tripType, ip, createdBy: actor.id });
-//     throw new ApiError(400, "Invalid OTP.", "OTP_INVALID");
-//   }
-//
-//   console.log("[TRANSPORT_SERVICE] ✅ OTP verified successfully");
-//   otp.status = "VERIFIED";
-//   otp.verifiedAt = new Date();
-//   await otp.save();
-//
+
+  // const assignment = await ensureDriverAssignment(input.assignmentId, actor.id);
+  // assertRosterStatusImported(assignment);
+  // const otpPurpose = input.otpPurpose ?? (
+  //   input.tripType === "PICKUP"
+  //     ? assignment.pickupOtpStatus === "VERIFIED" ? "END" : "START"
+  //     : assignment.dropOtpStatus === "VERIFIED" ? "END" : "START"
+  // );
+  // console.log("[TRANSPORT_SERVICE] Assignment found for verification");
+
+  // const otp = await TransportOtp.findOne({ assignmentId: assignment._id, tripType: input.tripType, otpPurpose, status: "ACTIVE" }).select("+otpHash");
+  // if (!otp) {
+  //   console.error("[TRANSPORT_SERVICE] Active OTP not found");
+  //   throw new ApiError(404, "Active OTP not found.", "OTP_NOT_FOUND");
+  // }
+
+  // console.log("[TRANSPORT_SERVICE] OTP found:", {
+  //   otpId: otp._id.toString(),
+  //   tripType: otp.tripType,
+  //   otpPurpose: otp.otpPurpose,
+  //   expiresAt: otp.expiresAt,
+  //   attempts: otp.attempts,
+  //   maxAttempts: otp.maxAttempts,
+  // });
+
+  // if (otp.expiresAt.getTime() <= Date.now()) {
+  //   otp.status = "EXPIRED";
+  //   await otp.save();
+  //   throw new ApiError(400, "OTP has expired. Generate a new OTP.", "OTP_EXPIRED");
+  // }
+
+  // console.log("[TRANSPORT_SERVICE] Verifying OTP...");
+  // if (otp.otpHash !== hashOtp(input.otp)) {
+  //   console.log("[TRANSPORT_SERVICE] ❌ Invalid OTP provided");
+  //   otp.attempts += 1;
+  //   if (otp.attempts >= otp.maxAttempts) {
+  //     console.log("[TRANSPORT_SERVICE] OTP locked due to max attempts");
+  //     otp.status = "LOCKED";
+  //   }
+  //   await otp.save();
+  //   if (otp.status === "LOCKED" && otpPurpose !== "END") {
+  //     if (input.tripType === "PICKUP") assignment.pickupOtpStatus = "FAILED";
+  //     else assignment.dropOtpStatus = "FAILED";
+  //     await assignment.save();
+  //   }
+  //   await createEmployeeEvent(assignment, { eventType: "OTP_FAILED", tripType: input.tripType, ip, createdBy: actor.id });
+  //   throw new ApiError(400, "Invalid OTP.", "OTP_INVALID");
+  // }
+
+  // console.log("[TRANSPORT_SERVICE] ✅ OTP verified successfully");
+  // otp.status = "VERIFIED";
+  // otp.verifiedAt = new Date();
+  // await otp.save();
+
 //   const location: LocationCapture = input.location ? { ...input.location, timestamp: input.location.timestamp ?? new Date() } : { timestamp: new Date() };
 //   if (location.latitude !== undefined && location.longitude !== undefined) {
 //     location.address = location.address ?? await reverseGeocode(location.latitude, location.longitude);
 //   }
-//
+
 //   if (input.tripType === "PICKUP" && otpPurpose === "START") {
 //     console.log("[TRANSPORT_SERVICE] Updating pickup status");
 //     assignment.pickupOtpStatus = "VERIFIED";
@@ -965,7 +979,7 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
 //   } else {
 //     assignment.endDropLocation = location;
 //   }
-//
+
 //   // Keep an approved reassignment transport-active through pickup, both end
 //   // OTPs, and drop. Its original roster status is still WO/leave.
 //   const reassignmentInProgress =
@@ -981,7 +995,7 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
 //     pickupOtpStatus: assignment.pickupOtpStatus,
 //     dropOtpStatus: assignment.dropOtpStatus,
 //   });
-//
+
 //   await createEmployeeEvent(assignment, {
 //     eventType: "OTP_VERIFIED",
 //     tripType: input.tripType,
@@ -992,12 +1006,11 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
 //   });
 //   await logAudit({ actor, action: "OTP_VERIFIED", entity: "RosterAssignment", entityId: assignment._id.toString(), ip });
 //   await rebuildDailyTransportRecordForAssignment(assignment._id.toString());
-//
+
 //   console.log("[TRANSPORT_SERVICE] verifyOtp() completed successfully");
 //   return assignment;
 // };
-//
-//
+
 export const employeeCalledInformed = async (input: EmployeeInformedInput, actor: AuthUser, ip?: string) => {
   console.log("[TRANSPORT_SERVICE] employeeCalledInformed() called:", {
     assignmentId: input.assignmentId,
@@ -1019,6 +1032,8 @@ export const employeeCalledInformed = async (input: EmployeeInformedInput, actor
   assignment.exceptionComment = input.comment?.trim() || undefined;
   assignment.pickupStatus = "SKIPPED";
   assignment.dropStatus = "NOT_REQUIRED";
+  assignment.pickupOtpStatus = assignment.pickupOtpStatus === "VERIFIED" ? "VERIFIED" : "NOT_REQUIRED";
+  assignment.dropOtpStatus = "NOT_REQUIRED";
   await assignment.save();
 
   await createEmployeeEvent(assignment, {
