@@ -379,11 +379,14 @@ export const updateLiveDriverLocation = async (input: StartTripInput & LocationC
   if (!tripIsActive) {
     throw new ApiError(409, "Live location can only be shared during an active trip.", "TRIP_NOT_IN_PROGRESS");
   }
-  await RosterAssignment.updateMany(
-    { rosterDate: first.rosterDate, shiftId: first.shiftId, driverId: first.driverId, cabId: first.cabId, routeId: first.routeId, status: "ASSIGNED" },
+  const updateResult = await RosterAssignment.updateMany(
+    { _id: { $in: assignments.map((assignment) => assignment._id) }, driverId: actor.id, status: "ASSIGNED" },
     { $set: { liveDriverLocation: { latitude: input.latitude, longitude: input.longitude, accuracy: input.accuracy, timestamp: new Date() }, liveTrackingStage: input.tripType } },
   );
-  return { updated: assignments.length };
+  if (updateResult.matchedCount === 0) {
+    throw new ApiError(404, "No active assignments were found for this driver trip.", "TRIP_ASSIGNMENTS_NOT_FOUND");
+  }
+  return { updated: updateResult.modifiedCount, matched: updateResult.matchedCount };
 };
 
 // export const generateOtp = async (input: GenerateOtpInput, actor: AuthUser, ip?: string) => {

@@ -6,6 +6,7 @@ import * as settingsService from "../services/settingsService";
 import * as transportService from "../services/transportOperationService";
 import * as transportQrService from "../services/transportQrService";
 import * as transportTimelineService from "../services/transportTimelineService";
+import * as rosterService from "../services/rosterService";
 import { asyncHandler } from "../utils/asyncHandler";
 
 const getIdParam = (req: Request): string => req.params.id as string;
@@ -33,6 +34,15 @@ export const endTrip = asyncHandler(async (req: Request, res: Response) => {
 export const updateLiveDriverLocation = asyncHandler(async (req: Request, res: Response) => {
   const result = await transportService.updateLiveDriverLocation(req.body, req.user!);
   res.json({ success: true, data: result });
+});
+
+export const getEmployeeLiveDriverLocations = asyncHandler(async (req: Request, res: Response) => {
+  const employeeIdentifiers = [req.user?.employeeId, req.user?.email].filter(
+    (identifier): identifier is string => Boolean(identifier?.trim()),
+  );
+  const rosterDate = new Date(`${String(req.query.rosterDate)}T00:00:00.000Z`);
+  const locations = await rosterService.getEmployeeLiveDriverLocations(employeeIdentifiers, rosterDate);
+  res.json({ success: true, data: { items: locations } });
 });
 
 export const createEmployeeQr = asyncHandler(async (req: Request, res: Response) => {

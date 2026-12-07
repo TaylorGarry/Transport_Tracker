@@ -24,6 +24,17 @@ export interface LocationPayload {
   timestamp?: string;
 }
 
+export interface EmployeeLiveDriverLocation {
+  assignmentId: string;
+  rosterDate: string;
+  driver: { name: string };
+  cab: { cabNumber: string };
+  pickupStatus?: string;
+  dropStatus?: string;
+  liveTrackingStage?: TripType;
+  liveDriverLocation?: LocationPayload;
+}
+
 export interface TransportRequestQuery {
   status?: TransportRequestStatus;
   requestType?: TransportRequestType;
@@ -49,6 +60,9 @@ export const transportApi = {
   },
   updateLiveLocation(payload: TripGroupPayload & { latitude: number; longitude: number; accuracy?: number }) {
     return apiClient<{ updated: number }>("/transport/driver/location", { method: "POST", body: JSON.stringify(payload) });
+  },
+  employeeLiveLocations(rosterDate: string) {
+    return apiClient<{ items: EmployeeLiveDriverLocation[] }>(`/transport/employee/live-locations?rosterDate=${encodeURIComponent(rosterDate)}`);
   },
   // generateOtp(payload: { assignmentId: string; tripType: TripType; otpPurpose?: OtpPurpose }) {
   //   return apiClient<{ otp: { otpId: string; expiresAt: string; emailSent?: boolean; emailError?: string } }>("/transport/driver/otp/generate", {
