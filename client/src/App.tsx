@@ -11,6 +11,7 @@ import { ShiftManagementPage } from "./features/shifts/ShiftManagementPage";
 import { DashboardRedirect } from "./pages/DashboardRedirect";
 import { DriverDashboard } from "./pages/DriverDashboard";
 import { EmployeeDashboard } from "./pages/EmployeeDashboard";
+import { TrackYourDriverPage } from "./pages/TrackYourDriverPage";
 import { LoginPage } from "./pages/LoginPage";
 import { SuperAdminDashboard } from "./pages/SuperAdminDashboard";
 import { TransportManagerDashboard } from "./pages/TransportManagerDashboard";
@@ -176,6 +177,14 @@ export const App = () => {
             element={
               <ProtectedRoute roles={[ROLES.EMPLOYEE]}>
                 <EmployeeDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/employee/track-driver"
+            element={
+              <ProtectedRoute roles={[ROLES.EMPLOYEE]}>
+                <TrackYourDriverPage />
               </ProtectedRoute>
             }
           />

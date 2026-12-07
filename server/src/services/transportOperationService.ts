@@ -286,7 +286,7 @@ export const startTrip = async (input: StartTripInput, actor: AuthUser, ip?: str
 
   await RosterAssignment.updateMany(
     { _id: { $in: transportAssignments.map((assignment) => assignment._id) } },
-    update,
+    { $set: { ...update, liveTrackingStage: input.tripType }, $unset: { liveDriverLocation: 1 } },
   );
 
   await Promise.all(assignments.map((assignment) => rebuildDailyTransportRecordForAssignment(assignment._id.toString())));
@@ -327,7 +327,6 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
   trip.endTimestamp = new Date();
   trip.endIp = ip;
   await trip.save();
-
   console.log("[TRANSPORT_SERVICE] Processing assignments...");
   for (const assignment of assignments) {
     if (!requiresAssignedTransport(assignment)) continue;
@@ -362,9 +361,30 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
     await rebuildDailyTransportRecordForAssignment(assignment._id.toString());
   }
 
+  await RosterAssignment.updateMany(
+    { rosterDate: first.rosterDate, shiftId: first.shiftId, driverId: first.driverId, cabId: first.cabId, routeId: first.routeId, status: "ASSIGNED" },
+    { $unset: { liveTrackingStage: 1, liveDriverLocation: 1 } },
+  );
   await logAudit({ actor, action: `${input.tripType}_TRIP_ENDED`, entity: "TripRecord", entityId: trip._id.toString(), ip });
   console.log("[TRANSPORT_SERVICE] endTrip() completed successfully");
   return trip;
+};
+
+export const updateLiveDriverLocation = async (input: StartTripInput & LocationCapture, actor: AuthUser) => {
+  const assignments = await findDriverGroupAssignments(input, actor.id);
+  const first = assignments[0];
+  const trip = await TripRecord.findOne({
+    rosterDate: first.rosterDate, shiftId: first.shiftId, driverId: first.driverId,
+    cabId: first.cabId, routeId: first.routeId, tripType: input.tripType,
+  });
+  if (!trip || trip.status !== "IN_PROGRESS") {
+    throw new ApiError(409, "Live location can only be shared during an active trip.", "TRIP_NOT_IN_PROGRESS");
+  }
+  await RosterAssignment.updateMany(
+    { rosterDate: first.rosterDate, shiftId: first.shiftId, driverId: first.driverId, cabId: first.cabId, routeId: first.routeId, status: "ASSIGNED" },
+    { $set: { liveDriverLocation: { latitude: input.latitude, longitude: input.longitude, accuracy: input.accuracy, timestamp: new Date() }, liveTrackingStage: input.tripType } },
+  );
+  return { updated: assignments.length };
 };
 
 // export const generateOtp = async (input: GenerateOtpInput, actor: AuthUser, ip?: string) => {

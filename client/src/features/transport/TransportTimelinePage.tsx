@@ -4,13 +4,8 @@ import { useState } from "react";
 import { ApiClientError } from "../../api/client";
 import type { TransportTimelineLocation, TransportTimelineRow } from "../../types/api";
 import { formatDate } from "../../utils/format";
+import { getShiftDateKey } from "../../utils/shiftDate";
 import { transportTimelineApi } from "./transportTimelineApi";
-
-const todayKey = () => {
-  const now = new Date();
-  const offset = now.getTimezoneOffset() * 60000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
-};
 
 const formatTimelineTime = (value?: string) => {
   if (!value) return "-";
@@ -78,7 +73,7 @@ const TimelineCell = ({
 );
 
 export const TransportTimelinePage = () => {
-  const [rosterDate, setRosterDate] = useState(todayKey());
+  const [rosterDate, setRosterDate] = useState(getShiftDateKey());
   const [page, setPage] = useState(1);
   const [selectedLocation, setSelectedLocation] = useState<string | null>(null);
   const timelineQuery = useQuery({

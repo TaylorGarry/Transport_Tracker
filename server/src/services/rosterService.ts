@@ -1655,6 +1655,8 @@ const serializeAssignment = (
     endPickupLocation?: unknown;
     startDropLocation?: unknown;
     endDropLocation?: unknown;
+    liveDriverLocation?: unknown;
+    liveTrackingStage?: "PICKUP" | "DROP";
     transportInstructions?: string;
     status: string;
     createdAt?: Date;
@@ -1712,6 +1714,8 @@ const serializeAssignment = (
     dropLocationData: assignment.dropLocationData,
     startPickupLocation: assignment.startPickupLocation,
     startDropLocation: assignment.startDropLocation,
+    liveDriverLocation: assignment.liveDriverLocation,
+    liveTrackingStage: assignment.liveTrackingStage,
     transportInstructions: assignment.transportInstructions,
     status: assignment.status,
     createdAt: assignment.createdAt,

@@ -30,6 +30,11 @@ export const endTrip = asyncHandler(async (req: Request, res: Response) => {
   res.json({ success: true, data: { trip } });
 });
 
+export const updateLiveDriverLocation = asyncHandler(async (req: Request, res: Response) => {
+  const result = await transportService.updateLiveDriverLocation(req.body, req.user!);
+  res.json({ success: true, data: result });
+});
+
 export const createEmployeeQr = asyncHandler(async (req: Request, res: Response) => {
   const qr = await transportQrService.issueEmployeeQr(req.body.assignmentId, req.body.stage, req.body.location, req.user!);
   res.status(201).json({ success: true, data: { qr } });

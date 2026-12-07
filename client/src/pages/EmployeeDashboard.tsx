@@ -9,11 +9,7 @@ import { employeesApi } from "../features/employees/employeesApi";
 import { transportApi, type QrStage, type TransportRequestType } from "../features/transport/transportApi";
 import type { DashboardEmployee, EmployeeDashboardGroup } from "../types/api";
 import { formatDate, formatDateTime, formatRange } from "../utils/format";
-
-const todayKey = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-};
+import { getShiftDateKey } from "../utils/shiftDate";
 
 const requestLabel = (requestType: TransportRequestType) =>
   requestType === "CAB_REASSIGNMENT" ? "Reassign Cab" : "Cancel";
@@ -299,7 +295,7 @@ const EmployeeQrActions = ({ row }: { row: WeeklyEmployeeRow }) => {
 export const EmployeeDashboard = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [rosterDate, setRosterDate] = useState(todayKey());
+  const [rosterDate, setRosterDate] = useState(getShiftDateKey());
   const [requestTarget, setRequestTarget] = useState<{ employee: DashboardEmployee; requestType: TransportRequestType } | null>(null);
   const [reason, setReason] = useState("");
   const [pageError, setPageError] = useState<string | null>(null);

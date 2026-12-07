@@ -29,17 +29,11 @@ import {
 } from "../features/transport/transportApi";
 import type { DashboardEmployee, DriverDashboardGroup } from "../types/api";
 import { formatDate, formatDateTime } from "../utils/format";
+import { getShiftDateKey } from "../utils/shiftDate";
 
 /* =========================================================
    HELPERS (UNCHANGED LOGIC)
 ========================================================= */
-
-const todayKey = () => {
-  const now = new Date();
-  // A shift belongs to the prior roster day until the 03:00 local cutoff.
-  if (now.getHours() < 3) now.setDate(now.getDate() - 1);
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-};
 
 const rosterDateKey = (value: string | Date) => {
   const date = value instanceof Date ? value : new Date(value);
@@ -185,7 +179,7 @@ const DriverQrCamera = ({ onScan, onError, onReady }: { onScan: (token: string) 
 export const DriverDashboard = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [rosterDate, setRosterDate] = useState(todayKey());
+  const [rosterDate, setRosterDate] = useState(getShiftDateKey());
   const [pageError, setPageError] = useState<string | null>(null);
   const [pageMessage, setPageMessage] = useState<string | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
@@ -206,6 +200,41 @@ export const DriverDashboard = () => {
     refetchOnWindowFocus: true,
     staleTime: 0,
   });
+
+  useEffect(() => {
+    const activeGroups = (rosterQuery.data ?? []).flatMap((group) => {
+      const value = group as DriverDashboardGroup & { pickupTripStatus?: string; dropTripStatus?: string };
+      const activeType: TripType | null = value.pickupTripStatus === "IN_PROGRESS" ? "PICKUP" : value.dropTripStatus === "IN_PROGRESS" ? "DROP" : null;
+      return activeType ? [{ group, activeType }] : [];
+    });
+    if (!activeGroups.length) return;
+    if (!navigator.geolocation) {
+      setPageError("This browser cannot share location. Open the driver page in a browser with location support.");
+      return;
+    }
+    const timers: number[] = [];
+    const watches: number[] = [];
+    activeGroups.forEach(({ group, activeType }) => {
+      let latest: GeolocationPosition | null = null;
+      let sending = false;
+      const watch = navigator.geolocation.watchPosition(
+        (position) => { latest = position; setPageError(null); },
+        (error) => setPageError(error.code === error.PERMISSION_DENIED ? "Allow location access in the browser to share your live trip location." : "Could not read device location. Check that location services are enabled."),
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 },
+      );
+      watches.push(watch);
+      const timer = window.setInterval(() => {
+        if (!latest || sending) return;
+        sending = true;
+        const { latitude, longitude, accuracy } = latest.coords;
+        void transportApi.updateLiveLocation({ ...tripPayload(group, activeType), latitude, longitude, accuracy })
+          .catch((error: unknown) => setPageError(actionError(error, "The server could not save the live location.")))
+          .finally(() => { sending = false; });
+      }, 5000);
+      timers.push(timer);
+    });
+    return () => { watches.forEach((watch) => navigator.geolocation.clearWatch(watch)); timers.forEach(window.clearInterval); };
+  }, [rosterQuery.data]);
 
   const refreshDashboard = () => queryClient.refetchQueries({ queryKey: ["driver-dashboard"] });
 
