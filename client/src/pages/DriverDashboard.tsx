@@ -36,6 +36,8 @@ import { formatDate, formatDateTime } from "../utils/format";
 
 const todayKey = () => {
   const now = new Date();
+  // A shift belongs to the prior roster day until the 03:00 local cutoff.
+  if (now.getHours() < 3) now.setDate(now.getDate() - 1);
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 };
 
@@ -562,6 +564,7 @@ export const DriverDashboard = () => {
                     disabled={
                       !rosterUploaded ||
                       tripMutation.isPending ||
+                      ((group as any).pickupTripStatus ?? "NOT_STARTED") !== "COMPLETED" ||
                       ((group as any).dropTripStatus ?? "NOT_STARTED") !== "NOT_STARTED"
                     }
                   >

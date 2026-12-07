@@ -18,7 +18,6 @@ export const logAudit = async (input: {
     entityId: input.entityId,
     oldValue: input.oldValue,
     newValue: input.newValue,
-    ip: input.ip,
   });
 };
 
