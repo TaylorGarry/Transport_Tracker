@@ -334,7 +334,8 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
     console.log("[TRANSPORT_SERVICE] Processing assignment:", assignment._id.toString());
 
     if (input.tripType === "PICKUP") {
-      if (assignment.pickupOtpStatus !== "VERIFIED" && !assignment.calledInformed) {
+      const pickupQrScanned = Boolean(assignment.startPickupLocation?.timestamp);
+      if (assignment.pickupOtpStatus !== "VERIFIED" && !pickupQrScanned && !assignment.calledInformed) {
         console.log("[TRANSPORT_SERVICE] Creating NCNS for assignment:", assignment._id.toString());
         assignment.transportStatus = "NCNS";
         assignment.ncnsTimestamp = new Date();
@@ -349,7 +350,7 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
           createdBy: actor.id,
           details: { reason: "No pickup OTP and no informed exception." },
         });
-      } else if (assignment.pickupOtpStatus === "VERIFIED") {
+      } else if (assignment.pickupOtpStatus === "VERIFIED" || pickupQrScanned) {
         console.log("[TRANSPORT_SERVICE] Pickup completed for assignment:", assignment._id.toString());
         assignment.pickupStatus = "COMPLETED";
       }
