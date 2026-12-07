@@ -3,8 +3,9 @@ import { CalendarDays, Car, ClipboardList, Route, UsersRound, UserRound } from "
 import { rostersApi } from "../features/rosters/rostersApi";
 import { TransportRequestsPanel } from "../features/transport/TransportRequestsPanel";
 import { formatDate, formatDateTime, formatTime } from "../utils/format";
+import { getShiftDateKey } from "../utils/shiftDate";
 
-const today = new Date().toISOString().slice(0, 10);
+const today = getShiftDateKey();
 
 export const TransportManagerDashboard = () => {
   const summaryQuery = useQuery({

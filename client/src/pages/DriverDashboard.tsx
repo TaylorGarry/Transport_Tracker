@@ -29,17 +29,11 @@ import {
 } from "../features/transport/transportApi";
 import type { DashboardEmployee, DriverDashboardGroup } from "../types/api";
 import { formatDate, formatDateTime } from "../utils/format";
+import { getShiftDateKey } from "../utils/shiftDate";
 
 /* =========================================================
    HELPERS (UNCHANGED LOGIC)
 ========================================================= */
-
-const todayKey = () => {
-  const now = new Date();
-  // A shift belongs to the prior roster day until the 03:00 local cutoff.
-  if (now.getHours() < 3) now.setDate(now.getDate() - 1);
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-};
 
 const rosterDateKey = (value: string | Date) => {
   const date = value instanceof Date ? value : new Date(value);
@@ -185,7 +179,7 @@ const DriverQrCamera = ({ onScan, onError, onReady }: { onScan: (token: string) 
 export const DriverDashboard = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [rosterDate, setRosterDate] = useState(todayKey());
+  const [rosterDate, setRosterDate] = useState(getShiftDateKey());
   const [pageError, setPageError] = useState<string | null>(null);
   const [pageMessage, setPageMessage] = useState<string | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
