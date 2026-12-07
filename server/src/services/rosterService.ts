@@ -1378,6 +1378,8 @@ const groupAssignmentsByCabDriverRouteShift = (assignments: Array<ReturnType<typ
       endDropLocation: assignment.endDropLocation,
       startPickupLocation: assignment.startPickupLocation,
       startDropLocation: assignment.startDropLocation,
+      liveDriverLocation: assignment.liveDriverLocation,
+      liveTrackingStage: assignment.liveTrackingStage,
       calledInformed: assignment.calledInformed,
       exceptionReason: assignment.exceptionReason,
       exceptionComment: assignment.exceptionComment,
