@@ -1285,6 +1285,36 @@ export const getEmployeeDashboard = async (employeeIdentifiers: string[], roster
   );
 };
 
+export const getEmployeeLiveDriverLocations = async (employeeIdentifiers: string[], rosterDate: Date) => {
+  const employee = await getTaskManagerEmployeeByIdentifiers(employeeIdentifiers);
+  const assignments = await RosterAssignment.find({
+    employeeId: employee.id,
+    rosterDate: toRosterRangeDate(rosterDate),
+    status: "ASSIGNED",
+  })
+    .populate("driverId")
+    .populate("cabId")
+    .populate("rosterId")
+    .sort({ pickupDateTime: 1 });
+
+  return assignments
+    .filter((assignment) => (assignment.rosterId as any)?.status === "PUBLISHED")
+    .map((assignment) => {
+      const driver = assignment.driverId as any;
+      const cab = assignment.cabId as any;
+      return {
+        assignmentId: assignment._id.toString(),
+        rosterDate: assignment.rosterDate,
+        driver: { name: driver?.name ?? "Driver" },
+        cab: { cabNumber: cab?.cabNumber ?? "" },
+        pickupStatus: assignment.pickupStatus,
+        dropStatus: assignment.dropStatus,
+        liveDriverLocation: assignment.liveDriverLocation,
+        liveTrackingStage: assignment.liveTrackingStage,
+      };
+    });
+};
+
 export const getManagerSummary = async (rosterDate: Date = new Date()) => {
   const key = toDateKey(rosterDate);
   const assignments = await RosterAssignment.find({

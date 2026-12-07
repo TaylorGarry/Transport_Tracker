@@ -1,17 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { Car, LocateFixed, MapPin, Radio } from "lucide-react";
-import { rostersApi } from "../features/rosters/rostersApi";
+import { useState } from "react";
+import { transportApi } from "../features/transport/transportApi";
 import { getShiftDateKey } from "../utils/shiftDate";
 
 export const TrackYourDriverPage = () => {
-  const rosterDate = getShiftDateKey();
+  const [rosterDate, setRosterDate] = useState(() => getShiftDateKey());
   const query = useQuery({
-    queryKey: ["employee-dashboard", rosterDate],
-    queryFn: () => rostersApi.employeeDashboard(rosterDate),
+    queryKey: ["employee-live-driver-locations", rosterDate],
+    queryFn: () => transportApi.employeeLiveLocations(rosterDate),
     refetchInterval: 5000,
     refetchOnWindowFocus: true,
   });
-  const rows = (query.data ?? []).flatMap((group) => group.employees.map((employee) => ({ ...employee, driver: group.driver, cab: group.cab, route: group.route, shift: group.shift, rosterDate: group.rosterDate })));
+  const rows = query.data?.items ?? [];
   const trackingRows = rows.filter((row) => row.liveTrackingStage || row.pickupStatus === "IN_PROGRESS" || row.dropStatus === "IN_PROGRESS");
   const activeRows = trackingRows.filter((row) => row.liveDriverLocation?.latitude !== undefined && row.liveDriverLocation.longitude !== undefined);
   const active = activeRows[0];
@@ -23,7 +24,7 @@ export const TrackYourDriverPage = () => {
     : "";
 
   return <section className="mx-auto max-w-5xl space-y-5">
-    <header><p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Live trip sharing</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Track your driver</h1><p className="mt-1 text-sm text-slate-600">The map refreshes automatically while your driver is on an active pickup or drop trip.</p></header>
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Live trip sharing</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Track your driver</h1><p className="mt-1 text-sm text-slate-600">The map refreshes automatically while your driver is on an active pickup or drop trip.</p></div><label className="flex flex-col gap-1 text-xs font-semibold text-slate-600">Roster date <input aria-label="Roster date" className="field min-w-44 text-sm" type="date" value={rosterDate} onChange={(event) => setRosterDate(event.target.value)} /><span className="text-[11px] font-normal text-slate-500">Current roster day rolls over at 3:00 AM.</span></label></header>
     {query.isLoading ? <div className="rounded-xl border bg-white p-8 text-center text-sm text-slate-500">Loading your trip…</div> : query.isError ? <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">Could not load your current trip. Refresh the page to try again.</div> : active && location && lat !== undefined && lon !== undefined ? <>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
         <div className="flex items-center gap-3"><span className="rounded-full bg-emerald-100 p-2 text-emerald-700"><Radio size={18} /></span><div><p className="font-bold text-emerald-900">Live location sharing</p><p className="text-sm text-emerald-800">{(active.liveTrackingStage ?? (active.pickupStatus === "IN_PROGRESS" ? "PICKUP" : "DROP")) === "PICKUP" ? "Pickup" : "Drop"} trip · Updates every few seconds</p></div></div>
