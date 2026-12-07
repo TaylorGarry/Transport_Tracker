@@ -63,6 +63,8 @@ export interface RosterAssignmentAttrs {
   endPickupLocation?: LocationCapture;
   startDropLocation?: LocationCapture;
   endDropLocation?: LocationCapture;
+  liveDriverLocation?: LocationCapture;
+  liveTrackingStage?: "PICKUP" | "DROP";
   transportInstructions?: string;
   status: RosterAssignmentStatus;
   createdAt?: Date;
@@ -119,6 +121,8 @@ export interface RosterAssignmentRecord {
   endPickupLocation?: LocationCapture;
   startDropLocation?: LocationCapture;
   endDropLocation?: LocationCapture;
+  liveDriverLocation?: LocationCapture;
+  liveTrackingStage?: "PICKUP" | "DROP";
   transportInstructions?: string;
   status: RosterAssignmentStatus;
   createdAt?: Date;
@@ -336,6 +340,11 @@ const rosterAssignmentSchema = new Schema<RosterAssignmentAttrs, RosterAssignmen
       address: { type: String, trim: true },
       timestamp: Date,
     },
+    liveDriverLocation: {
+      latitude: Number, longitude: Number, accuracy: Number,
+      timestamp: Date,
+    },
+    liveTrackingStage: { type: String, enum: ["PICKUP", "DROP"] },
     transportInstructions: {
       type: String,
       trim: true,
@@ -399,6 +408,8 @@ rosterAssignmentSchema.methods.toRosterAssignment = function toRosterAssignment(
     endPickupLocation: this.endPickupLocation,
     startDropLocation: this.startDropLocation,
     endDropLocation: this.endDropLocation,
+    liveDriverLocation: this.liveDriverLocation,
+    liveTrackingStage: this.liveTrackingStage,
     transportInstructions: this.transportInstructions,
     status: this.status,
     createdAt: this.createdAt,

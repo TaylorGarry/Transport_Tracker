@@ -198,6 +198,8 @@ export interface RosterAssignment {
   startPickupLocation?: TransportTimelineLocation;
   endPickupLocation?: TransportTimelineLocation;
   startDropLocation?: TransportTimelineLocation;
+  liveDriverLocation?: TransportTimelineLocation;
+  liveTrackingStage?: "PICKUP" | "DROP";
   endDropLocation?: TransportTimelineLocation;
   calledInformed?: boolean;
   calledInformedAt?: string;
@@ -277,6 +279,8 @@ export interface DashboardEmployee {
   endDropLocation?: TransportTimelineLocation;
   startPickupLocation?: TransportTimelineLocation;
   startDropLocation?: TransportTimelineLocation;
+  liveDriverLocation?: TransportTimelineLocation;
+  liveTrackingStage?: "PICKUP" | "DROP";
   calledInformed?: boolean;
   exceptionReason?: string;
   exceptionComment?: string;

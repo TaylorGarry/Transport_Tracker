@@ -47,6 +47,9 @@ export const transportApi = {
       body: JSON.stringify(payload),
     });
   },
+  updateLiveLocation(payload: TripGroupPayload & { latitude: number; longitude: number; accuracy?: number }) {
+    return apiClient<{ updated: number }>("/transport/driver/location", { method: "POST", body: JSON.stringify(payload) });
+  },
   // generateOtp(payload: { assignmentId: string; tripType: TripType; otpPurpose?: OtpPurpose }) {
   //   return apiClient<{ otp: { otpId: string; expiresAt: string; emailSent?: boolean; emailError?: string } }>("/transport/driver/otp/generate", {
   //     method: "POST",

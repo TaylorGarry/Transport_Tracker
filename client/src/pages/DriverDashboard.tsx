@@ -201,6 +201,41 @@ export const DriverDashboard = () => {
     staleTime: 0,
   });
 
+  useEffect(() => {
+    const activeGroups = (rosterQuery.data ?? []).flatMap((group) => {
+      const value = group as DriverDashboardGroup & { pickupTripStatus?: string; dropTripStatus?: string };
+      const activeType: TripType | null = value.pickupTripStatus === "IN_PROGRESS" ? "PICKUP" : value.dropTripStatus === "IN_PROGRESS" ? "DROP" : null;
+      return activeType ? [{ group, activeType }] : [];
+    });
+    if (!activeGroups.length) return;
+    if (!navigator.geolocation) {
+      setPageError("This browser cannot share location. Open the driver page in a browser with location support.");
+      return;
+    }
+    const timers: number[] = [];
+    const watches: number[] = [];
+    activeGroups.forEach(({ group, activeType }) => {
+      let latest: GeolocationPosition | null = null;
+      let sending = false;
+      const watch = navigator.geolocation.watchPosition(
+        (position) => { latest = position; setPageError(null); },
+        (error) => setPageError(error.code === error.PERMISSION_DENIED ? "Allow location access in the browser to share your live trip location." : "Could not read device location. Check that location services are enabled."),
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 },
+      );
+      watches.push(watch);
+      const timer = window.setInterval(() => {
+        if (!latest || sending) return;
+        sending = true;
+        const { latitude, longitude, accuracy } = latest.coords;
+        void transportApi.updateLiveLocation({ ...tripPayload(group, activeType), latitude, longitude, accuracy })
+          .catch((error: unknown) => setPageError(actionError(error, "The server could not save the live location.")))
+          .finally(() => { sending = false; });
+      }, 5000);
+      timers.push(timer);
+    });
+    return () => { watches.forEach((watch) => navigator.geolocation.clearWatch(watch)); timers.forEach(window.clearInterval); };
+  }, [rosterQuery.data]);
+
   const refreshDashboard = () => queryClient.refetchQueries({ queryKey: ["driver-dashboard"] });
 
   const requestScanLocation = () => {

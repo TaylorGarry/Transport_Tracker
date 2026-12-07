@@ -199,6 +199,12 @@ export const AppShell = () => {
             </NavLink>
           ) : null}
 
+          {user?.role === ROLES.EMPLOYEE ? (
+            <NavLink to="/employee/track-driver" className={navClass} onClick={() => setSidebarOpen(false)}>
+              {({ isActive }) => <><MapPinned size={18} className={navIconClass({ isActive })} />Track your driver</>}
+            </NavLink>
+          ) : null}
+
           {canManageEmployees ? (
             <NavLink
               to="/employees"
