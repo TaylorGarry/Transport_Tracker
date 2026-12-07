@@ -373,11 +373,10 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
 export const updateLiveDriverLocation = async (input: StartTripInput & LocationCapture, actor: AuthUser) => {
   const assignments = await findDriverGroupAssignments(input, actor.id);
   const first = assignments[0];
-  const trip = await TripRecord.findOne({
-    rosterDate: first.rosterDate, shiftId: first.shiftId, driverId: first.driverId,
-    cabId: first.cabId, routeId: first.routeId, tripType: input.tripType,
-  });
-  if (!trip || trip.status !== "IN_PROGRESS") {
+  const tripIsActive = assignments.some((assignment) =>
+    (input.tripType === "PICKUP" ? assignment.pickupStatus : assignment.dropStatus) === "IN_PROGRESS",
+  );
+  if (!tripIsActive) {
     throw new ApiError(409, "Live location can only be shared during an active trip.", "TRIP_NOT_IN_PROGRESS");
   }
   await RosterAssignment.updateMany(
