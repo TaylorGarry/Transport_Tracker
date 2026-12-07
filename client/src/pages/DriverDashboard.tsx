@@ -204,7 +204,9 @@ export const DriverDashboard = () => {
   useEffect(() => {
     const activeGroups = (rosterQuery.data ?? []).flatMap((group) => {
       const value = group as DriverDashboardGroup & { pickupTripStatus?: string; dropTripStatus?: string };
-      const activeType: TripType | null = value.pickupTripStatus === "IN_PROGRESS" ? "PICKUP" : value.dropTripStatus === "IN_PROGRESS" ? "DROP" : null;
+      const pickupActive = value.pickupTripStatus === "IN_PROGRESS" || group.employees.some((employee) => employee.pickupStatus === "IN_PROGRESS");
+      const dropActive = value.dropTripStatus === "IN_PROGRESS" || group.employees.some((employee) => employee.dropStatus === "IN_PROGRESS");
+      const activeType: TripType | null = pickupActive ? "PICKUP" : dropActive ? "DROP" : null;
       return activeType ? [{ group, activeType }] : [];
     });
     if (!activeGroups.length) return;

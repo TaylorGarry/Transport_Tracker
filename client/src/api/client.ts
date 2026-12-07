@@ -1,8 +1,8 @@
 import { tokenStore } from "./tokenStore";
 import type { ApiEnvelope, ApiErrorBody } from "../types/api";
 
-// const API_URL = import.meta.env.VITE_API_URL ?? "https://transport-tracker-ekjal.ondigitalocean.app/api";
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api";
+const API_URL = import.meta.env.VITE_API_URL ?? "https://transport-tracker-ekjal.ondigitalocean.app/api";
+// const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api";
 
 export class ApiClientError extends Error {
   status: number;
