@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CalendarDays, CheckCircle2, Car, Eye, IdCard, LoaderCircle, UserRound, Clock3, RefreshCw, Route, X } from "lucide-react";
+import { AlertCircle, CalendarDays, CheckCircle2, Car, Eye, IdCard, LoaderCircle, UserRound, Clock3, RefreshCw, Route, X, QrCode, EyeOff } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { ApiClientError } from "../api/client";
@@ -161,8 +161,10 @@ const EmployeeQrActions = ({ row }: { row: WeeklyEmployeeRow }) => {
   };
 
   const reveal = async (stage: QrStage) => {
+    setActiveStage(stage);
     setBusy(true);
     setError("");
+    setQrImage("");
     try {
       const location = await getEmployeeQrLocation();
       const response = await transportApi.createEmployeeQr({ assignmentId: row.id, stage, location });
@@ -172,7 +174,6 @@ const EmployeeQrActions = ({ row }: { row: WeeklyEmployeeRow }) => {
       setDeviceLocationName(data.employeeLocation.address || data.employeeLocation.locationText || `${data.employeeLocation.latitude?.toFixed(5)}, ${data.employeeLocation.longitude?.toFixed(5)}`);
       setExpiresAt(new Date(data.expiresAt).getTime());
       setSecondsLeft(Math.max(0, Math.ceil((new Date(data.expiresAt).getTime() - Date.now()) / 1000)));
-      setActiveStage(stage);
     } catch (caught) {
       setError(actionError(caught, "Unable to open this QR code."));
     } finally {
@@ -185,20 +186,109 @@ const EmployeeQrActions = ({ row }: { row: WeeklyEmployeeRow }) => {
       <div className="mt-3 rounded-lg border border-blue-100 bg-white p-2.5">
         <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-600">Trip QR codes · open within 20 minutes of scheduled time</p>
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-          {QR_STAGES.map(({ stage, label }) => (
-            <button key={stage} type="button" onClick={() => void reveal(stage)} disabled={!canOpen(stage) || busy} className="inline-flex min-h-9 items-center justify-center gap-1 rounded-md border border-blue-200 px-2 text-[10px] font-bold text-blue-800 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40" title={!canOpen(stage) ? "This QR is outside its scheduled window or an earlier trip stage is incomplete." : `Open ${label} QR`}>
-              {busy && activeStage === stage ? <LoaderCircle size={13} className="animate-spin" /> : <Eye size={13} />}{label}
-            </button>
-          ))}
+          {QR_STAGES.map(({ stage, label }) => {
+            const enabled = canOpen(stage);
+
+            // When this stage is currently openable, render the "Setup Code" card style
+            if (enabled) {
+              return (
+                <div
+                  key={stage}
+                  className="col-span-2 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden sm:col-span-4 md:max-w-[280px]"
+                >
+                  <div className="border-b border-slate-100 px-4 py-2 text-center">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                      Setup Code · {label}
+                    </p>
+                  </div>
+                  <div className="relative flex flex-col items-center justify-center p-4">
+                    <div className="relative flex h-40 w-40 items-center justify-center rounded-lg border-2 border-dashed border-slate-200 bg-slate-50 overflow-hidden">
+                      <QrCode size={100} className="text-slate-300 blur-[2px] opacity-60" />
+                      <div className="absolute inset-0 flex items-center justify-center bg-white/20 backdrop-blur-[1px]">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-slate-100">
+                          <EyeOff size={20} className="text-slate-800" />
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void reveal(stage)}
+                      disabled={busy}
+                      className="mt-4 w-full rounded-full bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-md shadow-blue-500/25 transition hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {busy && activeStage === stage ? <LoaderCircle size={16} className="animate-spin inline" /> : "Show QR"}
+                    </button>
+                  </div>
+                </div>
+              );
+            }
+
+            // Otherwise, render the normal disabled button
+            return (
+              <button
+                key={stage}
+                type="button"
+                disabled
+                className="inline-flex min-h-9 items-center justify-center gap-1 rounded-md border border-blue-200 px-2 text-[10px] font-bold text-blue-800 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
+                title="This QR is outside its scheduled window or an earlier trip stage is incomplete."
+              >
+                <Eye size={13} />
+                {label}
+              </button>
+            );
+          })}
         </div>
         {error ? <p className="mt-2 text-xs font-semibold text-red-600">{error}</p> : null}
       </div>
+
       {activeStage ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true" onClick={() => setActiveStage(null)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" onClick={() => setActiveStage(null)}>
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-center shadow-2xl" onClick={(event) => event.stopPropagation()}>
-            <div className="flex items-center justify-between"><h2 className="text-lg font-bold text-slate-900">{QR_STAGES.find((item) => item.stage === activeStage)?.label}</h2><button type="button" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100" onClick={() => setActiveStage(null)} aria-label="Close QR"><X size={19} /></button></div>
-            <p className="mt-1 text-xs font-medium text-slate-500">{formatDateTime(QR_STAGES.find((item) => item.stage === activeStage)?.time(row) ?? "")} · {QR_STAGES.find((item) => item.stage === activeStage)?.location(row)}</p>
-            {secondsLeft > 0 ? <><img className="mx-auto mt-3 h-72 w-72" src={qrImage} alt={`${activeStage.replaceAll("_", " ")} QR code`} /><p className="font-bold text-blue-700">Expires in {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}</p><p className="mt-1 text-xs text-slate-600">Location captured from your device: <span className="font-semibold">{deviceLocationName}</span></p><p className="mt-1 text-xs text-slate-500">Show this to your assigned driver to verify this stage. Your device location is saved with the scan.</p></> : <p className="mt-8 rounded-lg bg-amber-50 p-4 text-sm font-semibold text-amber-800">This QR has expired. Close and open a new one when you are within the scheduled window.</p>}
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900">
+                {QR_STAGES.find((item) => item.stage === activeStage)?.label}
+              </h2>
+              <button type="button" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100" onClick={() => setActiveStage(null)} aria-label="Close QR">
+                <X size={19} />
+              </button>
+            </div>
+            <p className="mt-1 text-xs font-medium text-slate-500">
+              {formatDateTime(QR_STAGES.find((item) => item.stage === activeStage)?.time(row) ?? "")} · {QR_STAGES.find((item) => item.stage === activeStage)?.location(row)}
+            </p>
+
+            {busy && !qrImage ? (
+              <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+                <div className="border-b border-slate-100 pb-2 text-center">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Setup Code</p>
+                </div>
+                <div className="relative mt-4 flex h-48 w-48 mx-auto items-center justify-center rounded-lg border-2 border-dashed border-slate-200 bg-slate-50 overflow-hidden">
+                  <QrCode size={120} className="text-slate-300 blur-[2px] opacity-60" />
+                  <div className="absolute inset-0 flex items-center justify-center bg-white/20 backdrop-blur-[1px]">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-slate-100">
+                      <LoaderCircle size={24} className="text-blue-600 animate-spin" />
+                    </div>
+                  </div>
+                </div>
+                <button disabled className="mt-4 w-full rounded-full bg-blue-600 px-4 py-2 text-sm font-bold text-white opacity-50 cursor-not-allowed">
+                  Show QR
+                </button>
+              </div>
+            ) : error ? (
+              <div className="mt-8 rounded-lg bg-red-50 p-4 text-sm font-semibold text-red-600">
+                {error}
+              </div>
+            ) : secondsLeft > 0 ? (
+              <>
+                <img className="mx-auto mt-3 h-72 w-72" src={qrImage} alt={`${activeStage.replaceAll("_", " ")} QR code`} />
+                <p className="font-bold text-blue-700">Expires in {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}</p>
+                <p className="mt-1 text-xs text-slate-600">Location captured from your device: <span className="font-semibold">{deviceLocationName}</span></p>
+                <p className="mt-1 text-xs text-slate-500">Show this to your assigned driver to verify this stage. Your device location is saved with the scan.</p>
+              </>
+            ) : (
+              <p className="mt-8 rounded-lg bg-amber-50 p-4 text-sm font-semibold text-amber-800">
+                This QR has expired. Close and open a new one when you are within the scheduled window.
+              </p>
+            )}
           </div>
         </div>
       ) : null}
@@ -304,7 +394,6 @@ export const EmployeeDashboard = () => {
 
   return (
     <section className="mx-auto w-full max-w-7xl space-y-5 px-4 py-6 sm:space-y-6 sm:px-6 sm:py-8 lg:px-8">
-      {/* Header — gradient banner */}
       <div className="relative overflow-hidden rounded-2xl border border-blue-200/70 bg-gradient-to-br from-white via-blue-50/40 to-blue-50 px-5 py-6 shadow-sm sm:px-8 sm:py-7">
         <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-blue-200/40 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-20 -left-10 h-40 w-40 rounded-full bg-sky-200/30 blur-3xl" />
@@ -368,7 +457,6 @@ export const EmployeeDashboard = () => {
         ) : <p className="text-sm text-slate-500">Profile details are unavailable.</p>}
       </section>
 
-      {/* Stat cards */}
       <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
         <div className="group relative overflow-hidden rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md sm:p-5">
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-blue-50/0 to-blue-50/60 opacity-0 transition-opacity group-hover:opacity-100" />
@@ -428,7 +516,6 @@ export const EmployeeDashboard = () => {
         </div>
       ) : null}
 
-      {/* Weekly Roster Status */}
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
         <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-6">
           <div className="min-w-0">
@@ -451,7 +538,6 @@ export const EmployeeDashboard = () => {
           </div>
         ) : (
           <>
-            {/* Desktop table */}
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[900px] text-left text-[11px] font-medium sm:text-xs">
                 <thead className="border-b border-slate-200 bg-gradient-to-r from-blue-50 to-slate-50 text-[9px] font-bold uppercase tracking-wider text-blue-800 sm:text-[10px]">
@@ -534,7 +620,6 @@ export const EmployeeDashboard = () => {
               </table>
             </div>
 
-            {/* Mobile cards */}
             <div className="space-y-3 p-4 md:hidden">
               {weeklyRows.map((row) => {
                 const requestType = row.rosterStatus === "P" ? "PICKUP_DISCONTINUATION" : "CAB_REASSIGNMENT";
@@ -609,7 +694,6 @@ export const EmployeeDashboard = () => {
         )}
       </div>
 
-      {/* Request modal — bottom sheet on mobile, centered on desktop */}
       {requestTarget ? (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 backdrop-blur-sm sm:items-center sm:p-4"
@@ -630,7 +714,6 @@ export const EmployeeDashboard = () => {
               });
             }}
           >
-            {/* Header */}
             <div className="relative overflow-hidden bg-gradient-to-br from-blue-600 to-blue-700 px-5 py-4 text-white">
               <div className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-white/10 blur-2xl" />
               <div className="relative flex items-start justify-between gap-3">
@@ -653,7 +736,6 @@ export const EmployeeDashboard = () => {
               </div>
             </div>
 
-            {/* Body */}
             <div className="p-5">
               <label className="grid gap-1.5">
                 <span className="text-sm font-semibold text-slate-900">Reason</span>

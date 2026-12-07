@@ -221,6 +221,24 @@ export const startTrip = async (input: StartTripInput, actor: AuthUser, ip?: str
   console.log("[TRANSPORT_SERVICE] Found assignments for trip:", assignments.length);
 
   const first = assignments[0];
+  if (input.tripType === "DROP") {
+    const pickupTrip = await TripRecord.findOne({
+      rosterDate: first.rosterDate,
+      shiftId: first.shiftId,
+      driverId: first.driverId,
+      cabId: first.cabId,
+      routeId: first.routeId,
+      tripType: "PICKUP",
+    });
+    if (!pickupTrip || pickupTrip.status !== "COMPLETED") {
+      throw new ApiError(
+        400,
+        "Complete the pickup trip before starting the drop trip.",
+        "PICKUP_TRIP_NOT_COMPLETED",
+      );
+    }
+  }
+
   const tripFilter = {
     rosterDate: first.rosterDate,
     shiftId: first.shiftId,

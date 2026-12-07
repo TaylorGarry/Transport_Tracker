@@ -15,29 +15,6 @@ export const startTripSchema = tripGroupSchema.extend({
 
 export const endTripSchema = startTripSchema;
 
-// Legacy OTP request schemas are paused while QR verification is active.
-// export const generateOtpSchema = z.object({
-//   assignmentId: z.string().trim().min(1),
-//   tripType: tripTypeSchema,
-//   otpPurpose: z.enum(["START", "END"]).optional(),
-// });
-
-// export const locationSchema = z
-//   .object({
-//     latitude: z.number().optional(),
-//     longitude: z.number().optional(),
-//     accuracy: z.number().optional(),
-//     locationText: z.string().trim().optional().or(z.literal("")),
-//     address: z.string().trim().optional().or(z.literal("")),
-//     timestamp: z.coerce.date().optional(),
-//   })
-//   .optional();
-
-// export const verifyOtpSchema = generateOtpSchema.extend({
-//   otp: z.string().trim().regex(/^\d{4,8}$/, "OTP must be numeric."),
-//   location: locationSchema,
-// });
-
 export const employeeInformedSchema = z.object({
   assignmentId: z.string().trim().min(1),
   reason: z.string().trim().min(1, "Reason is required."),

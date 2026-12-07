@@ -30,60 +30,6 @@ export const endTrip = asyncHandler(async (req: Request, res: Response) => {
   res.json({ success: true, data: { trip } });
 });
 
-/* Legacy OTP controller handlers are paused during the QR rollout.
-export const generateOtp = asyncHandler(async (req: Request, res: Response) => {
-  console.log("[OTP_TRACE] API request received", {
-    at: new Date().toISOString(),
-    pid: process.pid,
-    method: req.method,
-    path: req.originalUrl,
-    requestId: req.get("x-request-id"),
-    userId: req.user?.id,
-    role: req.user?.role,
-    ip: clientIp(req),
-    body: {
-      assignmentId: req.body?.assignmentId,
-      tripType: req.body?.tripType,
-      otpPurpose: req.body?.otpPurpose,
-    },
-  });
-
-  try {
-    const otp = await transportService.generateOtp(req.body, req.user!, clientIp(req));
-    console.log("[OTP_TRACE] API request completed", {
-      at: new Date().toISOString(),
-      pid: process.pid,
-      requestId: req.get("x-request-id"),
-      userId: req.user?.id,
-      assignmentId: req.body?.assignmentId,
-      tripType: req.body?.tripType,
-      otpPurpose: req.body?.otpPurpose,
-      otpId: otp.otpId,
-      emailSent: otp.emailSent,
-    });
-    res.status(201).json({ success: true, data: { otp } });
-  } catch (error) {
-    console.error("[OTP_TRACE] API request failed", {
-      at: new Date().toISOString(),
-      pid: process.pid,
-      requestId: req.get("x-request-id"),
-      userId: req.user?.id,
-      assignmentId: req.body?.assignmentId,
-      tripType: req.body?.tripType,
-      otpPurpose: req.body?.otpPurpose,
-      error: error instanceof Error ? error.message : String(error),
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    throw error;
-  }
-});
-
-export const verifyOtp = asyncHandler(async (req: Request, res: Response) => {
-  const assignment = await transportService.verifyOtp(req.body, req.user!, clientIp(req));
-  res.json({ success: true, data: { assignment } });
-});
-
-*/
 export const createEmployeeQr = asyncHandler(async (req: Request, res: Response) => {
   const qr = await transportQrService.issueEmployeeQr(req.body.assignmentId, req.body.stage, req.body.location, req.user!);
   res.status(201).json({ success: true, data: { qr } });

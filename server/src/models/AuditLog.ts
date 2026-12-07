@@ -9,7 +9,6 @@ export interface AuditLogAttrs {
   entityId?: string;
   oldValue?: unknown;
   newValue?: unknown;
-  ip?: string;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -23,7 +22,6 @@ const auditLogSchema = new Schema<AuditLogAttrs>(
     entityId: { type: String, trim: true, index: true },
     oldValue: Schema.Types.Mixed,
     newValue: Schema.Types.Mixed,
-    ip: { type: String, trim: true },
   },
   { timestamps: true, versionKey: false },
 );
