@@ -11,7 +11,7 @@ import { ApiError } from "../utils/apiError";
 import { logAudit } from "./auditService";
 import { rebuildDailyTransportRecordForAssignment } from "./dailyTransportService";
 import { sendEmail } from "./emailService";
-import { getBusinessRules, isOfficeIp } from "./settingsService";
+import { getBusinessRules } from "./settingsService";
 import { deriveCompletedTransportStatus, requiresTransport } from "./transportRules";
 import {
   findTaskManagerEmployeeIdsBySearch,
@@ -220,11 +220,6 @@ export const startTrip = async (input: StartTripInput, actor: AuthUser, ip?: str
   const assignments = await findDriverGroupAssignments(input, actor.id);
   console.log("[TRANSPORT_SERVICE] Found assignments for trip:", assignments.length);
 
-  if (input.tripType === "DROP" && !(await isOfficeIp(ip))) {
-    console.error("[TRANSPORT_SERVICE] Office IP required for drop trip");
-    throw new ApiError(403, "Please reach the office to start the drop trip.", "OFFICE_IP_REQUIRED");
-  }
-
   const first = assignments[0];
   const tripFilter = {
     rosterDate: first.rosterDate,
@@ -293,11 +288,6 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
 
   const assignments = await findDriverGroupAssignments(input, actor.id);
   console.log("[TRANSPORT_SERVICE] Found assignments for trip end:", assignments.length);
-
-  if (input.tripType === "PICKUP" && !(await isOfficeIp(ip))) {
-    console.error("[TRANSPORT_SERVICE] Office IP required for pickup trip end");
-    throw new ApiError(403, "Please reach the offi ce to end this trip.", "OFFICE_IP_REQUIRED");
-  }
 
   const first = assignments[0];
   const trip = await TripRecord.findOne({

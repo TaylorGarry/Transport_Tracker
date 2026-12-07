@@ -44,10 +44,6 @@ export const employeeInformedSchema = z.object({
   comment: z.string().trim().optional().or(z.literal("")),
 });
 
-export const officeIpsSchema = z.object({
-  ips: z.array(z.string().trim().min(1)).max(4),
-});
-
 export const listQuerySchema = z.object({
   rosterDate: z.coerce.date().optional(),
   entity: z.string().trim().optional().or(z.literal("")),

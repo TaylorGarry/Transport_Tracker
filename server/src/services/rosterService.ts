@@ -130,51 +130,51 @@ const serializeRoster = (value: unknown): SerializedEntity => {
 
 const serializeAssignment = (
   assignment: {
-  _id: { toString(): string };
-  rosterId: unknown;
-  rosterDate: Date;
-  employeeId?: unknown;
-  driverId?: unknown;
-  cabId?: unknown;
-  routeId?: unknown;
-  shiftId?: unknown;
-  pickupLocation: string;
-  shiftStartDateTime: Date;
-  shiftEndDateTime: Date;
-  pickupDateTime: Date;
-  dropLocation: string;
-  dropDateTime: Date;
-  startDropDateTime?: Date;
-  endDropDateTime?: Date;
-  rosterStatus?: string;
-  originalRosterStatus?: string;
-  rosterStatusImported?: boolean;
-  transportStatus?: string;
-  exceptionReason?: string;
-  exceptionComment?: string;
-  pickupStatus?: string;
-  dropStatus?: string;
-  pickupOtpStatus?: string;
-  dropOtpStatus?: string;
-  endPickupOtpStatus?: string;
-  endDropOtpStatus?: string;
-  calledInformed?: boolean;
-  calledInformedAt?: Date;
-  pickupTimestamp?: Date;
-  dropTimestamp?: Date;
-  ncnsTimestamp?: Date;
-  pickupLocationData?: unknown;
-  dropLocationData?: unknown;
-  startPickupLocation?: unknown;
-  endPickupLocation?: unknown;
-  startDropLocation?: unknown;
-  endDropLocation?: unknown;
-  transportInstructions?: string;
-  status: string;
-  createdAt?: Date;
-  updatedAt?: Date;
-  roster?: unknown;
-},
+    _id: { toString(): string };
+    rosterId: unknown;
+    rosterDate: Date;
+    employeeId?: unknown;
+    driverId?: unknown;
+    cabId?: unknown;
+    routeId?: unknown;
+    shiftId?: unknown;
+    pickupLocation: string;
+    shiftStartDateTime: Date;
+    shiftEndDateTime: Date;
+    pickupDateTime: Date;
+    dropLocation: string;
+    dropDateTime: Date;
+    startDropDateTime?: Date;
+    endDropDateTime?: Date;
+    rosterStatus?: string;
+    originalRosterStatus?: string;
+    rosterStatusImported?: boolean;
+    transportStatus?: string;
+    exceptionReason?: string;
+    exceptionComment?: string;
+    pickupStatus?: string;
+    dropStatus?: string;
+    pickupOtpStatus?: string;
+    dropOtpStatus?: string;
+    endPickupOtpStatus?: string;
+    endDropOtpStatus?: string;
+    calledInformed?: boolean;
+    calledInformedAt?: Date;
+    pickupTimestamp?: Date;
+    dropTimestamp?: Date;
+    ncnsTimestamp?: Date;
+    pickupLocationData?: unknown;
+    dropLocationData?: unknown;
+    startPickupLocation?: unknown;
+    endPickupLocation?: unknown;
+    startDropLocation?: unknown;
+    endDropLocation?: unknown;
+    transportInstructions?: string;
+    status: string;
+    createdAt?: Date;
+    updatedAt?: Date;
+    roster?: unknown;
+  },
   employeeLookup?: Map<string, TaskManagerEmployeeRecord>,
 ) => {
   const employeeId = getIdString(assignment.employeeId);
@@ -187,55 +187,55 @@ const serializeAssignment = (
   };
 
   return {
-  id: assignment._id.toString(),
-  rosterId: getIdString(assignment.rosterId),
-  rosterDate: assignment.rosterDate,
-  employeeId,
-  driverId: getIdString(assignment.driverId),
-  cabId: getIdString(assignment.cabId),
-  routeId: getIdString(assignment.routeId),
-  shiftId: getIdString(assignment.shiftId),
-  pickupLocation: assignment.pickupLocation,
-  shiftStartDateTime: assignment.shiftStartDateTime,
-  shiftEndDateTime: assignment.shiftEndDateTime,
-  pickupDateTime: assignment.pickupDateTime,
-  dropLocation: assignment.dropLocation,
-  dropDateTime: assignment.dropDateTime,
-  startDropDateTime: assignment.startDropDateTime,
-  endDropDateTime: assignment.endDropDateTime,
-  rosterStatus: assignment.rosterStatus ?? "P",
-  originalRosterStatus: assignment.originalRosterStatus,
-  rosterStatusImported: assignment.rosterStatusImported ?? false,
-  transportStatus: assignment.transportStatus ?? "PENDING",
-  exceptionReason: assignment.exceptionReason,
-  exceptionComment: assignment.exceptionComment,
-  pickupStatus: assignment.pickupStatus ?? "NOT_STARTED",
-  dropStatus: assignment.dropStatus ?? "NOT_STARTED",
-  pickupOtpStatus: assignment.pickupOtpStatus ?? "NOT_GENERATED",
-  dropOtpStatus: assignment.dropOtpStatus ?? "NOT_GENERATED",
-  endPickupOtpStatus: assignment.endPickupOtpStatus ?? "NOT_GENERATED",
-  endDropOtpStatus: assignment.endDropOtpStatus ?? "NOT_GENERATED",
-  endPickupLocation: assignment.endPickupLocation,
-  endDropLocation: assignment.endDropLocation,
-  calledInformed: assignment.calledInformed ?? false,
-  calledInformedAt: assignment.calledInformedAt,
-  pickupTimestamp: assignment.pickupTimestamp,
-  dropTimestamp: assignment.dropTimestamp,
-  ncnsTimestamp: assignment.ncnsTimestamp,
-  pickupLocationData: assignment.pickupLocationData,
-  dropLocationData: assignment.dropLocationData,
-  startPickupLocation: assignment.startPickupLocation,
-  startDropLocation: assignment.startDropLocation,
-  transportInstructions: assignment.transportInstructions,
-  status: assignment.status,
-  createdAt: assignment.createdAt,
-  updatedAt: assignment.updatedAt,
-  employee,
-  driver: serializeUser(assignment.driverId),
-  cab: serializeCab(assignment.cabId),
-  route: serializeRoute(assignment.routeId),
-  shift: serializeShift(assignment.shiftId),
-  roster: isRecord(assignment.roster) ? serializeRoster(assignment.roster) : assignment.roster,
+    id: assignment._id.toString(),
+    rosterId: getIdString(assignment.rosterId),
+    rosterDate: assignment.rosterDate,
+    employeeId,
+    driverId: getIdString(assignment.driverId),
+    cabId: getIdString(assignment.cabId),
+    routeId: getIdString(assignment.routeId),
+    shiftId: getIdString(assignment.shiftId),
+    pickupLocation: assignment.pickupLocation,
+    shiftStartDateTime: assignment.shiftStartDateTime,
+    shiftEndDateTime: assignment.shiftEndDateTime,
+    pickupDateTime: assignment.pickupDateTime,
+    dropLocation: assignment.dropLocation,
+    dropDateTime: assignment.dropDateTime,
+    startDropDateTime: assignment.startDropDateTime,
+    endDropDateTime: assignment.endDropDateTime,
+    rosterStatus: assignment.rosterStatus ?? "P",
+    originalRosterStatus: assignment.originalRosterStatus,
+    rosterStatusImported: assignment.rosterStatusImported ?? false,
+    transportStatus: assignment.transportStatus ?? "PENDING",
+    exceptionReason: assignment.exceptionReason,
+    exceptionComment: assignment.exceptionComment,
+    pickupStatus: assignment.pickupStatus ?? "NOT_STARTED",
+    dropStatus: assignment.dropStatus ?? "NOT_STARTED",
+    pickupOtpStatus: assignment.pickupOtpStatus ?? "NOT_GENERATED",
+    dropOtpStatus: assignment.dropOtpStatus ?? "NOT_GENERATED",
+    endPickupOtpStatus: assignment.endPickupOtpStatus ?? "NOT_GENERATED",
+    endDropOtpStatus: assignment.endDropOtpStatus ?? "NOT_GENERATED",
+    endPickupLocation: assignment.endPickupLocation,
+    endDropLocation: assignment.endDropLocation,
+    calledInformed: assignment.calledInformed ?? false,
+    calledInformedAt: assignment.calledInformedAt,
+    pickupTimestamp: assignment.pickupTimestamp,
+    dropTimestamp: assignment.dropTimestamp,
+    ncnsTimestamp: assignment.ncnsTimestamp,
+    pickupLocationData: assignment.pickupLocationData,
+    dropLocationData: assignment.dropLocationData,
+    startPickupLocation: assignment.startPickupLocation,
+    startDropLocation: assignment.startDropLocation,
+    transportInstructions: assignment.transportInstructions,
+    status: assignment.status,
+    createdAt: assignment.createdAt,
+    updatedAt: assignment.updatedAt,
+    employee,
+    driver: serializeUser(assignment.driverId),
+    cab: serializeCab(assignment.cabId),
+    route: serializeRoute(assignment.routeId),
+    shift: serializeShift(assignment.shiftId),
+    roster: isRecord(assignment.roster) ? serializeRoster(assignment.roster) : assignment.roster,
   };
 };
 
@@ -362,57 +362,61 @@ const getBulkAssignmentRows = (input: BulkRosterAssignmentInput) => {
   }));
 };
 
-// FIXED: Get bulk roster dates with proper timezone handling
+// Get bulk roster dates with proper timezone handling
 const getBulkRosterDates = (input: BulkRosterAssignmentInput): Date[] => {
   console.log('===== getBulkRosterDates START =====');
   console.log('Input rosterDates:', input.rosterDates);
   console.log('Input rosterDate:', input.rosterDate);
-  
+
   const dates = input.rosterDates?.length ? input.rosterDates : input.rosterDate ? [input.rosterDate] : [];
   console.log('Raw dates array:', dates);
-  
+
   if (dates.length === 0) {
     throw new ApiError(400, "At least one roster date is required.", "ROSTER_DATE_REQUIRED");
   }
-  
+
   // Normalize dates and deduplicate
   const uniqueDateKeys = new Set<string>();
   const normalizedDates: Date[] = [];
-  
+
   for (const date of dates) {
     // Convert to Date if string
     const dateObj = date instanceof Date ? date : new Date(date);
     console.log(`Processing date: ${date}, as Date: ${dateObj.toISOString()}`);
-    
+
     // Roster dates are calendar dates. Keep the UTC date produced by the API
     // schema instead of letting the server timezone shift it to the prior day.
     const normalized = toRosterRangeDate(dateObj);
     const key = normalized.toISOString().slice(0, 10);
     console.log(`Normalized: ${normalized.toISOString()}, key: ${key}`);
-    
+
     if (!uniqueDateKeys.has(key)) {
       uniqueDateKeys.add(key);
       normalizedDates.push(normalized);
     }
   }
-  
+
   const sortedDates = normalizedDates.sort((a, b) => a.getTime() - b.getTime());
   console.log('Final sorted dates:', sortedDates.map(d => d.toISOString()));
   console.log('===== getBulkRosterDates END =====');
-  
+
   return sortedDates;
 };
 
-// FIXED: Combine date with time using proper timezone handling
-const combineDateWithTime = (date: Date, timeSource: Date, dayOffset = 0): Date => {
-  console.log(`Combining date: ${date.toISOString()} with time from: ${timeSource.toISOString()}`);
-  const combined = new Date(date);
-  combined.setHours(timeSource.getHours(), timeSource.getMinutes(), timeSource.getSeconds(), timeSource.getMilliseconds());
-  if (dayOffset) combined.setDate(combined.getDate() + dayOffset);
-  console.log(`Combined result: ${combined.toISOString()}`);
-  return combined;
+// Helper: Combine date with a Date object's time, treating the Date's time as IST (server-TZ safe)
+const combineDateWithIstDate = (date: Date, timeSource: Date, dayOffset = 0): Date => {
+  const [year, month, day] = date.toISOString().slice(0, 10).split("-").map(Number);
+  const istFormatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const [h, m] = istFormatter.format(timeSource).split(":").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + dayOffset, h, m) - 330 * 60_000);
 };
 
+// Helper: Combine date with a time string (HH:mm) treating it as IST (server-TZ safe)
 const combineDateWithIstTime = (date: Date, time: string, dayOffset = 0): Date => {
   const [year, month, day] = date.toISOString().slice(0, 10).split("-").map(Number);
   const [hours, minutes] = time.split(":").map(Number);
@@ -441,7 +445,7 @@ const getDailyTransportGroup = (assignment: {
   routeId: toObjectId(assignment.routeId),
 });
 
-// FIXED: Normalize date to start of day in local timezone
+// Normalize date to start of day in local timezone
 const toRosterRangeDate = (value: Date | string): Date => {
   // Roster dates are calendar dates, not instants. The API validator can turn
   // YYYY-MM-DD into a UTC-midnight Date, so use UTC components to avoid moving
@@ -463,32 +467,32 @@ const getWeekRange = (value: Date) => {
   return { weekStart, weekEnd };
 };
 
-// FIXED: Ensure roster date falls within the week
+// Ensure roster date falls within the week
 const ensureRosterDateWithinWeek = (roster: { weekStartDate: Date; weekEndDate: Date }, rosterDate: Date) => {
   console.log('===== ensureRosterDateWithinWeek START =====');
-  
+
   // Normalize all dates to start of day for comparison
   const date = toRosterRangeDate(rosterDate);
   const start = toRosterRangeDate(roster.weekStartDate);
   const end = toRosterRangeDate(roster.weekEndDate);
-  
+
   console.log(`Roster date to validate: ${date.toISOString().slice(0, 10)} (${date.getTime()})`);
   console.log(`Week start: ${start.toISOString().slice(0, 10)} (${start.getTime()})`);
   console.log(`Week end: ${end.toISOString().slice(0, 10)} (${end.getTime()})`);
-  
+
   // Check if date is within range
   const isWithinRange = date.getTime() >= start.getTime() && date.getTime() <= end.getTime();
   console.log(`Is within range? ${isWithinRange}`);
-  
+
   if (!isWithinRange) {
     console.log(`ERROR: Date ${date.toISOString().slice(0, 10)} is outside week range ${start.toISOString().slice(0, 10)} - ${end.toISOString().slice(0, 10)}`);
     throw new ApiError(
-      400, 
-      `Roster date ${date.toISOString().slice(0, 10)} must fall within the selected roster week (${start.toISOString().slice(0, 10)} - ${end.toISOString().slice(0, 10)}).`, 
+      400,
+      `Roster date ${date.toISOString().slice(0, 10)} must fall within the selected roster week (${start.toISOString().slice(0, 10)} - ${end.toISOString().slice(0, 10)}).`,
       "INVALID_ROSTER_DATE"
     );
   }
-  
+
   console.log('===== ensureRosterDateWithinWeek END =====');
 };
 
@@ -522,11 +526,11 @@ export const listRosters = async (query: ListRostersQuery) => {
   const rosterIds = items.map((roster) => roster._id.toString());
   const assignments = rosterIds.length
     ? await RosterAssignment.find({ rosterId: { $in: rosterIds } })
-        .populate("driverId")
-        .populate("cabId")
-        .populate("routeId")
-        .populate("shiftId")
-        .sort({ pickupDateTime: 1 })
+      .populate("driverId")
+      .populate("cabId")
+      .populate("routeId")
+      .populate("shiftId")
+      .sort({ pickupDateTime: 1 })
     : [];
 
   const serializedAssignments = await serializeAssignments(assignments as any[]);
@@ -709,54 +713,54 @@ export const listRosterAssignments = async (query: ListRosterAssignmentsQuery) =
   const skip = (query.page - 1) * query.limit;
   const [items, total] = normalizedSearch
     ? await Promise.all([
-        RosterAssignment.find(rosterFilter)
-          .populate("driverId")
-          .populate("cabId")
-          .populate("routeId")
-          .populate("shiftId")
-          .populate("rosterId")
-          .sort({ rosterDate: 1, pickupDateTime: 1 }),
-        RosterAssignment.countDocuments(rosterFilter),
-      ])
+      RosterAssignment.find(rosterFilter)
+        .populate("driverId")
+        .populate("cabId")
+        .populate("routeId")
+        .populate("shiftId")
+        .populate("rosterId")
+        .sort({ rosterDate: 1, pickupDateTime: 1 }),
+      RosterAssignment.countDocuments(rosterFilter),
+    ])
     : await Promise.all([
-        RosterAssignment.find(rosterFilter)
-          .populate("driverId")
-          .populate("cabId")
-          .populate("routeId")
-          .populate("shiftId")
-          .populate("rosterId")
-          .sort({ rosterDate: 1, pickupDateTime: 1 })
-          .skip(skip)
-          .limit(query.limit),
-        RosterAssignment.countDocuments(rosterFilter),
-      ]);
+      RosterAssignment.find(rosterFilter)
+        .populate("driverId")
+        .populate("cabId")
+        .populate("routeId")
+        .populate("shiftId")
+        .populate("rosterId")
+        .sort({ rosterDate: 1, pickupDateTime: 1 })
+        .skip(skip)
+        .limit(query.limit),
+      RosterAssignment.countDocuments(rosterFilter),
+    ]);
 
   const employeeLookup = await getTaskManagerEmployeesByIds(
     items.map((assignment) => getIdString(assignment.employeeId)),
   );
   const filteredItems = normalizedSearch
     ? items.filter((assignment) => {
-        const employee = employeeLookup.get(getIdString(assignment.employeeId));
-        const driver = serializeUser((assignment as any).driverId) as { name?: string; email?: string; vehicleNumber?: string } | undefined;
-        const cab = serializeCab((assignment as any).cabId) as { cabNumber?: string; registrationNumber?: string } | undefined;
-        const route = serializeRoute((assignment as any).routeId) as { routeName?: string; routeCode?: string } | undefined;
-        const shift = serializeShift((assignment as any).shiftId) as { shiftName?: string; shiftCode?: string } | undefined;
-        return (
-          employee?.name.toLowerCase().includes(normalizedSearch) ||
-          employee?.empId?.toLowerCase().includes(normalizedSearch) ||
-          employee?.username?.toLowerCase().includes(normalizedSearch) ||
-          employee?.pseudoName?.toLowerCase().includes(normalizedSearch) ||
-          driver?.name?.toLowerCase().includes(normalizedSearch) ||
-          driver?.email?.toLowerCase().includes(normalizedSearch) ||
-          driver?.vehicleNumber?.toLowerCase().includes(normalizedSearch) ||
-          cab?.cabNumber?.toLowerCase().includes(normalizedSearch) ||
-          cab?.registrationNumber?.toLowerCase().includes(normalizedSearch) ||
-          route?.routeName?.toLowerCase().includes(normalizedSearch) ||
-          route?.routeCode?.toLowerCase().includes(normalizedSearch) ||
-          shift?.shiftName?.toLowerCase().includes(normalizedSearch) ||
-          shift?.shiftCode?.toLowerCase().includes(normalizedSearch)
-        );
-      })
+      const employee = employeeLookup.get(getIdString(assignment.employeeId));
+      const driver = serializeUser((assignment as any).driverId) as { name?: string; email?: string; vehicleNumber?: string } | undefined;
+      const cab = serializeCab((assignment as any).cabId) as { cabNumber?: string; registrationNumber?: string } | undefined;
+      const route = serializeRoute((assignment as any).routeId) as { routeName?: string; routeCode?: string } | undefined;
+      const shift = serializeShift((assignment as any).shiftId) as { shiftName?: string; shiftCode?: string } | undefined;
+      return (
+        employee?.name.toLowerCase().includes(normalizedSearch) ||
+        employee?.empId?.toLowerCase().includes(normalizedSearch) ||
+        employee?.username?.toLowerCase().includes(normalizedSearch) ||
+        employee?.pseudoName?.toLowerCase().includes(normalizedSearch) ||
+        driver?.name?.toLowerCase().includes(normalizedSearch) ||
+        driver?.email?.toLowerCase().includes(normalizedSearch) ||
+        driver?.vehicleNumber?.toLowerCase().includes(normalizedSearch) ||
+        cab?.cabNumber?.toLowerCase().includes(normalizedSearch) ||
+        cab?.registrationNumber?.toLowerCase().includes(normalizedSearch) ||
+        route?.routeName?.toLowerCase().includes(normalizedSearch) ||
+        route?.routeCode?.toLowerCase().includes(normalizedSearch) ||
+        shift?.shiftName?.toLowerCase().includes(normalizedSearch) ||
+        shift?.shiftCode?.toLowerCase().includes(normalizedSearch)
+      );
+    })
     : items;
 
   const filteredTotal = normalizedSearch ? filteredItems.length : total;
@@ -824,21 +828,20 @@ export const createRosterAssignment = async (input: CreateRosterAssignmentInput)
   }
 };
 
-// FIXED: Create bulk roster assignments with proper date handling
+// Create bulk roster assignments with proper date handling
 export const createBulkRosterAssignments = async (input: BulkRosterAssignmentInput) => {
   console.log('===== createBulkRosterAssignments START =====');
   console.log('Input received:', JSON.stringify(input, (key, value) => {
     if (value instanceof Date) return value.toISOString();
     return value;
   }, 2));
-  
+
   const roster = await ensureRoster(input.rosterId);
   console.log(`Roster found: ${roster._id}, week: ${roster.weekStartDate.toISOString()} - ${roster.weekEndDate.toISOString()}`);
-  
+
   const rosterDates = getBulkRosterDates(input);
   console.log(`Processing ${rosterDates.length} roster dates`);
-  
-  // Validate each date against the roster week
+
   for (const rosterDate of rosterDates) {
     console.log(`Validating date: ${rosterDate.toISOString()}`);
     ensureRosterDateWithinWeek(roster as any, rosterDate);
@@ -878,59 +881,68 @@ export const createBulkRosterAssignments = async (input: BulkRosterAssignmentInp
 
   const initialState = deriveInitialTransportState(input.rosterStatus);
   const documents = rosterDates.flatMap((rosterDate) => {
-    const basePickupDateTime = combineDateWithTime(rosterDate, input.pickupDateTime, serviceDateOffset);
-    const sameDayDropDateTime = combineDateWithTime(rosterDate, input.dropDateTime, serviceDateOffset);
+    const basePickupDateTime = combineDateWithIstDate(rosterDate, input.pickupDateTime, serviceDateOffset);
+    const sameDayDropDateTime = combineDateWithIstDate(rosterDate, input.dropDateTime, serviceDateOffset);
     const dropDateTime = sameDayDropDateTime.getTime() <= basePickupDateTime.getTime()
-      ? combineDateWithTime(rosterDate, input.dropDateTime, serviceDateOffset + 1)
+      ? combineDateWithIstDate(rosterDate, input.dropDateTime, serviceDateOffset + 1)
       : sameDayDropDateTime;
 
     return assignmentRows.map((assignmentRow) => {
       const sameDayStartDropDateTime = assignmentRow.startDropTime
         ? combineDateWithIstTime(rosterDate, assignmentRow.startDropTime, serviceDateOffset)
         : input.startDropDateTime
-          ? combineDateWithTime(rosterDate, input.startDropDateTime, serviceDateOffset)
+          ? combineDateWithIstDate(rosterDate, input.startDropDateTime, serviceDateOffset)
           : undefined;
       const startDropDateTime = sameDayStartDropDateTime && sameDayStartDropDateTime.getTime() <= dropDateTime.getTime()
         ? assignmentRow.startDropTime
           ? combineDateWithIstTime(rosterDate, assignmentRow.startDropTime, serviceDateOffset + 1)
-          : combineDateWithTime(rosterDate, input.startDropDateTime!, serviceDateOffset + 1)
+          : combineDateWithIstDate(rosterDate, input.startDropDateTime!, serviceDateOffset + 1)
         : sameDayStartDropDateTime;
+
       const sameDayEndDropDateTime = assignmentRow.endDropTime
         ? combineDateWithIstTime(rosterDate, assignmentRow.endDropTime, serviceDateOffset)
         : input.endDropDateTime
-          ? combineDateWithTime(rosterDate, input.endDropDateTime, serviceDateOffset)
+          ? combineDateWithIstDate(rosterDate, input.endDropDateTime, serviceDateOffset)
           : undefined;
       const endDropDateTime = sameDayEndDropDateTime && startDropDateTime && sameDayEndDropDateTime.getTime() <= startDropDateTime.getTime()
         ? assignmentRow.endDropTime
           ? combineDateWithIstTime(rosterDate, assignmentRow.endDropTime, serviceDateOffset + 1)
-          : combineDateWithTime(rosterDate, input.endDropDateTime!, serviceDateOffset + 1)
+          : combineDateWithIstDate(rosterDate, input.endDropDateTime!, serviceDateOffset + 1)
         : sameDayEndDropDateTime;
 
       return {
-      rosterId: input.rosterId,
-      rosterDate,
-      employeeId: assignmentRow.employeeId,
-      driverId: input.driverId,
-      cabId: input.cabId,
-      routeId: input.routeId,
-      shiftId: input.shiftId,
-      pickupLocation: assignmentRow.pickupLocation,
-      shiftStartDateTime: input.shiftStartDateTime ? combineDateWithTime(rosterDate, input.shiftStartDateTime, serviceDateOffset) : (assignmentRow.pickupTime ? combineDateWithIstTime(rosterDate, assignmentRow.pickupTime, serviceDateOffset) : basePickupDateTime),
-      shiftEndDateTime: input.shiftEndDateTime ? combineDateWithTime(rosterDate, input.shiftEndDateTime, serviceDateOffset + Number(dropDateTime.getTime() > sameDayDropDateTime.getTime())) : dropDateTime,
-      pickupDateTime: assignmentRow.pickupTime ? combineDateWithIstTime(rosterDate, assignmentRow.pickupTime, serviceDateOffset) : basePickupDateTime,
-      dropLocation: input.dropLocation.trim(),
-      dropDateTime,
-      startDropDateTime,
-      endDropDateTime,
-      rosterStatus: input.rosterStatus,
-      originalRosterStatus: normalizeOptional(input.originalRosterStatus) ?? input.rosterStatus,
-      ...initialState,
-      transportInstructions: normalizeOptional(input.transportInstructions),
-      status: input.status,
+        rosterId: input.rosterId,
+        rosterDate,
+        employeeId: assignmentRow.employeeId,
+        driverId: input.driverId,
+        cabId: input.cabId,
+        routeId: input.routeId,
+        shiftId: input.shiftId,
+        pickupLocation: assignmentRow.pickupLocation,
+        shiftStartDateTime: input.shiftStartDateTime
+          ? combineDateWithIstDate(rosterDate, input.shiftStartDateTime, serviceDateOffset)
+          : (assignmentRow.pickupTime
+            ? combineDateWithIstTime(rosterDate, assignmentRow.pickupTime, serviceDateOffset)
+            : basePickupDateTime),
+        shiftEndDateTime: input.shiftEndDateTime
+          ? combineDateWithIstDate(rosterDate, input.shiftEndDateTime, serviceDateOffset + Number(dropDateTime.getTime() > sameDayDropDateTime.getTime()))
+          : dropDateTime,
+        pickupDateTime: assignmentRow.pickupTime
+          ? combineDateWithIstTime(rosterDate, assignmentRow.pickupTime, serviceDateOffset)
+          : basePickupDateTime,
+        dropLocation: input.dropLocation.trim(),
+        dropDateTime,
+        startDropDateTime,
+        endDropDateTime,
+        rosterStatus: input.rosterStatus,
+        originalRosterStatus: normalizeOptional(input.originalRosterStatus) ?? input.rosterStatus,
+        ...initialState,
+        transportInstructions: normalizeOptional(input.transportInstructions),
+        status: input.status,
       };
     });
   });
-  
+
   console.log(`Creating ${documents.length} assignment documents`);
   const created = await RosterAssignment.insertMany(documents, { ordered: true });
 
@@ -945,10 +957,10 @@ export const createBulkRosterAssignments = async (input: BulkRosterAssignmentInp
     .populate("shiftId")
     .populate("rosterId")
     .sort({ pickupDateTime: 1 });
-  
+
   console.log(`Successfully created ${populated.length} assignments`);
   console.log('===== createBulkRosterAssignments END =====');
-  
+
   return {
     rosterAssignments: await serializeAssignments(populated as any[], employeeLookup),
     assignmentCount: populated.length,
@@ -969,7 +981,7 @@ export const updateRosterAssignment = async (id: string, input: UpdateRosterAssi
   const nextRouteId = input.routeId ?? assignment.routeId.toString();
   const nextShiftId = input.shiftId ?? assignment.shiftId.toString();
   const oldValue = assignment.toObject();
-  
+
   // Get the old group with converted ObjectIds
   const oldGroup = {
     rosterId: toObjectId(assignment.rosterId),
@@ -996,13 +1008,28 @@ export const updateRosterAssignment = async (id: string, input: UpdateRosterAssi
   if (input.routeId !== undefined) assignment.routeId = nextRouteId as never;
   if (input.shiftId !== undefined) assignment.shiftId = nextShiftId as never;
   if (input.pickupLocation !== undefined) assignment.pickupLocation = input.pickupLocation.trim();
-  if (input.shiftStartDateTime !== undefined) assignment.shiftStartDateTime = input.shiftStartDateTime;
-  if (input.shiftEndDateTime !== undefined) assignment.shiftEndDateTime = input.shiftEndDateTime;
-  if (input.pickupDateTime !== undefined) assignment.pickupDateTime = input.pickupDateTime;
+
+  // Convert incoming Date objects (from frontend forms) to IST-anchored UTC strings
+  if (input.shiftStartDateTime !== undefined) {
+    assignment.shiftStartDateTime = combineDateWithIstDate(nextRosterDate, input.shiftStartDateTime);
+  }
+  if (input.shiftEndDateTime !== undefined) {
+    assignment.shiftEndDateTime = combineDateWithIstDate(nextRosterDate, input.shiftEndDateTime, 1);
+  }
+  if (input.pickupDateTime !== undefined) {
+    assignment.pickupDateTime = combineDateWithIstDate(nextRosterDate, input.pickupDateTime);
+  }
   if (input.dropLocation !== undefined) assignment.dropLocation = input.dropLocation.trim();
-  if (input.dropDateTime !== undefined) assignment.dropDateTime = input.dropDateTime;
-  if (input.startDropDateTime !== undefined) assignment.startDropDateTime = input.startDropDateTime;
-  if (input.endDropDateTime !== undefined) assignment.endDropDateTime = input.endDropDateTime;
+  if (input.dropDateTime !== undefined) {
+    assignment.dropDateTime = combineDateWithIstDate(nextRosterDate, input.dropDateTime, 1);
+  }
+  if (input.startDropDateTime !== undefined) {
+    assignment.startDropDateTime = combineDateWithIstDate(nextRosterDate, input.startDropDateTime, 1);
+  }
+  if (input.endDropDateTime !== undefined) {
+    assignment.endDropDateTime = combineDateWithIstDate(nextRosterDate, input.endDropDateTime, 1);
+  }
+
   if (input.rosterStatus !== undefined && input.rosterStatus !== assignment.rosterStatus) {
     assignment.rosterStatus = input.rosterStatus;
     Object.assign(assignment, deriveInitialTransportState(input.rosterStatus));
@@ -1040,7 +1067,7 @@ export const deleteRosterAssignment = async (id: string) => {
   }
 
   const oldValue = assignment.toObject();
-  
+
   // Get the old group with converted ObjectIds
   const oldGroup = {
     rosterId: toObjectId(assignment.rosterId),
@@ -1050,7 +1077,7 @@ export const deleteRosterAssignment = async (id: string) => {
     cabId: toObjectId(assignment.cabId),
     routeId: toObjectId(assignment.routeId),
   };
-  
+
   await ensureRoster(String(assignment.rosterId));
   await assignment.deleteOne();
   await rebuildDailyTransportRecordForGroup(oldGroup);
@@ -1075,9 +1102,9 @@ export const getDriverDashboard = async (driverId: string, rosterDate: Date = ne
     .populate("driverId")
     .populate("cabId")
     .populate("routeId")
-  .populate("shiftId")
-  .populate("rosterId")
-  .sort({ rosterDate: 1, pickupDateTime: 1 });
+    .populate("shiftId")
+    .populate("rosterId")
+    .sort({ rosterDate: 1, pickupDateTime: 1 });
 
   assignments = assignments.filter((assignment) => (assignment.rosterId as any)?.status === "PUBLISHED");
 
@@ -1087,15 +1114,15 @@ export const getDriverDashboard = async (driverId: string, rosterDate: Date = ne
   const [assignmentRequests, employeeRequests] = await Promise.all([
     assignmentIds.length
       ? TransportRequest.find({
-          assignmentId: { $in: assignmentIds },
-          requestType: { $in: ["CAB_REASSIGNMENT", "CAB_ARRANGEMENT", "PICKUP_DISCONTINUATION"] },
-        }).sort({ createdAt: -1, updatedAt: -1 })
+        assignmentId: { $in: assignmentIds },
+        requestType: { $in: ["CAB_REASSIGNMENT", "CAB_ARRANGEMENT", "PICKUP_DISCONTINUATION"] },
+      }).sort({ createdAt: -1, updatedAt: -1 })
       : [],
     employeeIds.length
       ? TransportRequest.find({
-          employeeId: { $in: employeeIds },
-          requestType: { $in: ["CAB_REASSIGNMENT", "CAB_ARRANGEMENT", "PICKUP_DISCONTINUATION"] },
-        }).sort({ createdAt: -1, updatedAt: -1 })
+        employeeId: { $in: employeeIds },
+        requestType: { $in: ["CAB_REASSIGNMENT", "CAB_ARRANGEMENT", "PICKUP_DISCONTINUATION"] },
+      }).sort({ createdAt: -1, updatedAt: -1 })
       : [],
   ]);
   const requestById = new Map<string, (typeof assignmentRequests)[number]>();
@@ -1197,8 +1224,8 @@ export const getEmployeeDashboard = async (employeeIdentifiers: string[], roster
     .populate("cabId")
     .populate("routeId")
     .populate("shiftId")
-  .populate("rosterId")
-  .sort({ rosterDate: 1, pickupDateTime: 1 });
+    .populate("rosterId")
+    .sort({ rosterDate: 1, pickupDateTime: 1 });
 
   assignments = assignments.filter((assignment) => (assignment.rosterId as any)?.status === "PUBLISHED");
 
@@ -1206,9 +1233,9 @@ export const getEmployeeDashboard = async (employeeIdentifiers: string[], roster
   const [assignmentRequests, employeeRequests] = await Promise.all([
     assignmentIds.length
       ? TransportRequest.find({
-          assignmentId: { $in: assignmentIds },
-          requestType: { $in: ["CAB_REASSIGNMENT", "CAB_ARRANGEMENT", "PICKUP_DISCONTINUATION"] },
-        }).sort({ createdAt: -1, updatedAt: -1 })
+        assignmentId: { $in: assignmentIds },
+        requestType: { $in: ["CAB_REASSIGNMENT", "CAB_ARRANGEMENT", "PICKUP_DISCONTINUATION"] },
+      }).sort({ createdAt: -1, updatedAt: -1 })
       : [],
     TransportRequest.find({
       employeeId: employee._id,

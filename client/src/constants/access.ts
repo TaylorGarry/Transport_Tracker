@@ -26,7 +26,6 @@ export const PERMISSIONS = {
   VIEW_DAILY_RECORDS: "VIEW_DAILY_RECORDS",
   VIEW_REPORTS: "VIEW_REPORTS",
   VIEW_DRIVER_INFORMATION: "VIEW_DRIVER_INFORMATION",
-  MANAGE_OFFICE_IPS: "MANAGE_OFFICE_IPS",
   VIEW_AUDIT_HISTORY: "VIEW_AUDIT_HISTORY",
 } as const;
 
@@ -58,6 +57,5 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   VIEW_DAILY_RECORDS: "View daily records",
   VIEW_REPORTS: "View reports",
   VIEW_DRIVER_INFORMATION: "View driver information",
-  MANAGE_OFFICE_IPS: "Manage office IPs",
   VIEW_AUDIT_HISTORY: "View audit history",
 };

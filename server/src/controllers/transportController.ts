@@ -99,15 +99,9 @@ export const employeeCalledInformed = asyncHandler(async (req: Request, res: Res
   res.json({ success: true, data: { assignment } });
 });
 
-export const officeIps = asyncHandler(async (_req: Request, res: Response) => {
-  const ips = await settingsService.getOfficeIps();
+export const settings = asyncHandler(async (_req: Request, res: Response) => {
   const businessRules = await settingsService.getBusinessRules();
-  res.json({ success: true, data: { ips, businessRules } });
-});
-
-export const updateOfficeIps = asyncHandler(async (req: Request, res: Response) => {
-  const ips = await settingsService.setOfficeIps(req.body.ips, req.user!, clientIp(req));
-  res.json({ success: true, data: { ips } });
+  res.json({ success: true, data: { businessRules } });
 });
 
 export const createRequest = asyncHandler(async (req: Request, res: Response) => {

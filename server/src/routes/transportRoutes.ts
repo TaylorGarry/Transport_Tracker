@@ -10,7 +10,6 @@ import {
   employeeInformedSchema,
   endTripSchema,
   listQuerySchema,
-  officeIpsSchema,
   reviewTransportRequestSchema,
   startTripSchema,
 } from "../validators/transportSchemas";
@@ -36,15 +35,7 @@ transportRoutes.post(
 transportRoutes.get(
   "/settings",
   requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER),
-  requirePermission(PERMISSIONS.MANAGE_OFFICE_IPS),
-  transportController.officeIps,
-);
-transportRoutes.put(
-  "/settings/office-ips",
-  requireRole(ROLES.SUPER_ADMIN),
-  requirePermission(PERMISSIONS.MANAGE_OFFICE_IPS),
-  validate({ body: officeIpsSchema }),
-  transportController.updateOfficeIps,
+  transportController.settings,
 );
 
 transportRoutes.post(
