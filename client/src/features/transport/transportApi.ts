@@ -26,13 +26,42 @@ export interface LocationPayload {
 
 export interface EmployeeLiveDriverLocation {
   assignmentId: string;
+  tripId: string;
   rosterDate: string;
+  tripType: TripType;
+  tripStatus: string;
   driver: { name: string };
   cab: { cabNumber: string };
-  pickupStatus?: string;
-  dropStatus?: string;
-  liveTrackingStage?: TripType;
-  liveDriverLocation?: LocationPayload;
+  points: TripLocationPointDto[];
+}
+
+export interface TripLocationPointDto {
+  id: string;
+  latitude: number;
+  longitude: number;
+  accuracy?: number;
+  recordedAt: string;
+  pointType: "TRIP_START" | "LOCATION" | "QR_SCAN";
+  stage?: QrStage;
+  employeeName?: string;
+}
+
+export interface ManagerTripLocationRecord {
+  _id: string;
+  rosterDate: string;
+  tripType: TripType;
+  status: string;
+  startTimestamp?: string;
+  endTimestamp?: string;
+  driverId: { name?: string; phone?: string } | string;
+  cabId: { cabNumber?: string } | string;
+  routeId: { routeCode?: string; routeName?: string } | string;
+  shiftId: { shiftName?: string } | string;
+}
+
+export interface ManagerTripLocationDetail {
+  trip: ManagerTripLocationRecord;
+  points: TripLocationPointDto[];
 }
 
 export interface TransportRequestQuery {
@@ -63,6 +92,13 @@ export const transportApi = {
   },
   employeeLiveLocations(rosterDate: string) {
     return apiClient<{ items: EmployeeLiveDriverLocation[] }>(`/transport/employee/live-locations?rosterDate=${encodeURIComponent(rosterDate)}`);
+  },
+  managerTripLocationHistory(rosterDate?: string) {
+    const query = rosterDate ? `?rosterDate=${encodeURIComponent(rosterDate)}` : "";
+    return apiClient<{ items: ManagerTripLocationRecord[] }>(`/transport/location-history${query}`);
+  },
+  managerTripLocationDetail(tripId: string) {
+    return apiClient<ManagerTripLocationDetail>(`/transport/location-history/${encodeURIComponent(tripId)}`);
   },
   // generateOtp(payload: { assignmentId: string; tripType: TripType; otpPurpose?: OtpPurpose }) {
   //   return apiClient<{ otp: { otpId: string; expiresAt: string; emailSent?: boolean; emailError?: string } }>("/transport/driver/otp/generate", {

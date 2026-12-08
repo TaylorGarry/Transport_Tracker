@@ -204,8 +204,8 @@ export const DriverDashboard = () => {
   useEffect(() => {
     const activeGroups = (rosterQuery.data ?? []).flatMap((group) => {
       const value = group as DriverDashboardGroup & { pickupTripStatus?: string; dropTripStatus?: string };
-      const pickupActive = value.pickupTripStatus === "IN_PROGRESS" || group.employees.some((employee) => employee.pickupStatus === "IN_PROGRESS");
-      const dropActive = value.dropTripStatus === "IN_PROGRESS" || group.employees.some((employee) => employee.dropStatus === "IN_PROGRESS");
+      const pickupActive = value.pickupTripStatus === "IN_PROGRESS" || group.employees.some((employee) => employee.liveTrackingStage === "PICKUP");
+      const dropActive = value.dropTripStatus === "IN_PROGRESS" || group.employees.some((employee) => employee.liveTrackingStage === "DROP");
       const activeType: TripType | null = pickupActive ? "PICKUP" : dropActive ? "DROP" : null;
       return activeType ? [{ group, activeType }] : [];
     });
@@ -219,19 +219,27 @@ export const DriverDashboard = () => {
     activeGroups.forEach(({ group, activeType }) => {
       let latest: GeolocationPosition | null = null;
       let sending = false;
+      let lastSentAt = 0;
+      const sendLocation = (position: GeolocationPosition) => {
+        if (sending || (lastSentAt && Date.now() - lastSentAt < 5000)) return;
+        sending = true;
+        lastSentAt = Date.now();
+        const { latitude, longitude, accuracy } = position.coords;
+        void transportApi.updateLiveLocation({ ...tripPayload(group, activeType), latitude, longitude, accuracy })
+          .catch((error: unknown) => {
+            if (error instanceof ApiClientError && error.code === "TRIP_NOT_IN_PROGRESS") return;
+            setPageError(actionError(error, "The server could not save the live location."));
+          })
+          .finally(() => { sending = false; });
+      };
       const watch = navigator.geolocation.watchPosition(
-        (position) => { latest = position; setPageError(null); },
+        (position) => { latest = position; setPageError(null); if (!lastSentAt) sendLocation(position); },
         (error) => setPageError(error.code === error.PERMISSION_DENIED ? "Allow location access in the browser to share your live trip location." : "Could not read device location. Check that location services are enabled."),
         { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 },
       );
       watches.push(watch);
       const timer = window.setInterval(() => {
-        if (!latest || sending) return;
-        sending = true;
-        const { latitude, longitude, accuracy } = latest.coords;
-        void transportApi.updateLiveLocation({ ...tripPayload(group, activeType), latitude, longitude, accuracy })
-          .catch((error: unknown) => setPageError(actionError(error, "The server could not save the live location.")))
-          .finally(() => { sending = false; });
+        if (latest) sendLocation(latest);
       }, 5000);
       timers.push(timer);
     });

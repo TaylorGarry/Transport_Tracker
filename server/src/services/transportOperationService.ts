@@ -6,11 +6,13 @@ import { RosterAssignment, type LocationCapture } from "../models/RosterAssignme
 //import { TransportOtp, type TransportOtpAttrs } from "../models/TransportOtp";
 import { TransportRequest } from "../models/TransportRequest";
 import { TripRecord, type TripType } from "../models/TripRecord";
+import { TripLocationPoint } from "../models/TripLocationPoint";
 import { WeeklyRoster } from "../models/WeeklyRoster"; 
 import { ApiError } from "../utils/apiError";
 import { logAudit } from "./auditService";
 import { rebuildDailyTransportRecordForAssignment } from "./dailyTransportService";
 import { sendEmail } from "./emailService";
+import { recordTripLocationPoint, retainTripLocationHistoryForAWeekAfterEnd } from "./tripLocationService";
 import { getBusinessRules } from "./settingsService";
 import { deriveCompletedTransportStatus, requiresTransport } from "./transportRules";
 import {
@@ -327,6 +329,7 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
   trip.endTimestamp = new Date();
   trip.endIp = ip;
   await trip.save();
+  await retainTripLocationHistoryForAWeekAfterEnd(trip._id, trip.endTimestamp);
   console.log("[TRANSPORT_SERVICE] Processing assignments...");
   for (const assignment of assignments) {
     if (!requiresAssignedTransport(assignment)) continue;
@@ -373,20 +376,28 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
 export const updateLiveDriverLocation = async (input: StartTripInput & LocationCapture, actor: AuthUser) => {
   const assignments = await findDriverGroupAssignments(input, actor.id);
   const first = assignments[0];
-  const tripIsActive = assignments.some((assignment) =>
-    (input.tripType === "PICKUP" ? assignment.pickupStatus : assignment.dropStatus) === "IN_PROGRESS",
-  );
-  if (!tripIsActive) {
+  const trip = await TripRecord.findOne({
+    rosterDate: first.rosterDate,
+    shiftId: first.shiftId,
+    driverId: first.driverId,
+    cabId: first.cabId,
+    routeId: first.routeId,
+    tripType: input.tripType,
+  });
+  if (!trip || trip.status !== "IN_PROGRESS") {
     throw new ApiError(409, "Live location can only be shared during an active trip.", "TRIP_NOT_IN_PROGRESS");
   }
+  const pointType = (await TripLocationPoint.exists({ tripId: trip._id })) ? "LOCATION" : "TRIP_START";
+  const location = { latitude: input.latitude, longitude: input.longitude, accuracy: input.accuracy, timestamp: new Date() };
+  await recordTripLocationPoint(trip, location, { pointType });
   const updateResult = await RosterAssignment.updateMany(
     { _id: { $in: assignments.map((assignment) => assignment._id) }, driverId: actor.id, status: "ASSIGNED" },
-    { $set: { liveDriverLocation: { latitude: input.latitude, longitude: input.longitude, accuracy: input.accuracy, timestamp: new Date() }, liveTrackingStage: input.tripType } },
+    { $set: { liveDriverLocation: location, liveTrackingStage: input.tripType } },
   );
   if (updateResult.matchedCount === 0) {
     throw new ApiError(404, "No active assignments were found for this driver trip.", "TRIP_ASSIGNMENTS_NOT_FOUND");
   }
-  return { updated: updateResult.modifiedCount, matched: updateResult.matchedCount };
+  return { updated: updateResult.modifiedCount, matched: updateResult.matchedCount, tripId: trip._id.toString(), pointType };
 };
 
 // export const generateOtp = async (input: GenerateOtpInput, actor: AuthUser, ip?: string) => {

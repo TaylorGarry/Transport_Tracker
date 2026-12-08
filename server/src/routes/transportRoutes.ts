@@ -22,6 +22,8 @@ transportRoutes.post("/driver/trips/start", requireRole(ROLES.DRIVER), validate(
 transportRoutes.post("/driver/trips/end", requireRole(ROLES.DRIVER), validate({ body: endTripSchema }), transportController.endTrip);
 transportRoutes.post("/driver/location", requireRole(ROLES.DRIVER), validate({ body: startTripSchema.extend({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), accuracy: z.number().nonnegative().optional() }) }), transportController.updateLiveDriverLocation);
 transportRoutes.get("/employee/live-locations", requireRole(ROLES.EMPLOYEE), validate({ query: z.object({ rosterDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }) }), transportController.getEmployeeLiveDriverLocations);
+transportRoutes.get("/location-history", requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER), validate({ query: z.object({ rosterDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }) }), transportController.listManagerTripLocationHistory);
+transportRoutes.get("/location-history/:id", requireRole(ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER), validate({ params: objectIdSchema }), transportController.getManagerTripLocationHistory);
 // Legacy OTP endpoints remain commented out while QR verification is active.
 // transportRoutes.post("/driver/otp/generate", requireRole(ROLES.DRIVER), validate({ body: generateOtpSchema }), transportController.generateOtp);
 // transportRoutes.post("/driver/otp/verify", requireRole(ROLES.DRIVER), validate({ body: verifyOtpSchema }), transportController.verifyOtp);

@@ -1,19 +1,27 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   CalendarClock,
   Mail,
+  Pencil,
   Phone,
   MapPin,
+  Save,
   UserRound,
+  X,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { employeesApi } from "./employeesApi";
 
 export const EmployeeDetailsPage = () => {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
+  const queryClient = useQueryClient();
+  const [isEditingTransport, setIsEditingTransport] = useState(false);
+  const [pickupLocation, setPickupLocation] = useState("");
+  const [transportOffice, setTransportOffice] = useState<"" | "Yes" | "No">("");
 
   const employeeQuery = useQuery({
     queryKey: ["task-manager-employee", id, "details"],
@@ -29,6 +37,31 @@ export const EmployeeDetailsPage = () => {
   });
 
   const employee = employeeQuery.data;
+
+  useEffect(() => {
+    if (!employee) return;
+    setPickupLocation(employee.pickupLocation ?? "");
+    setTransportOffice(employee.transportOffice === "Yes" || employee.transportOffice === "No" ? employee.transportOffice : "");
+  }, [employee?.id, employee?.pickupLocation, employee?.transportOffice]);
+
+  const updateTransportFieldsMutation = useMutation({
+    mutationFn: () => {
+      if (!id || !transportOffice) throw new Error("Select Yes or No for Transport Office.");
+      return employeesApi.updateTaskManagerTransportFields({ id, pickupLocation, transportOffice });
+    },
+    onSuccess: async ({ employee: updatedEmployee }) => {
+      queryClient.setQueryData(["task-manager-employee", id, "details"], updatedEmployee);
+      setIsEditingTransport(false);
+      await queryClient.invalidateQueries({ queryKey: ["task-manager-employees"] });
+    },
+  });
+
+  const cancelTransportEdit = () => {
+    setPickupLocation(employee?.pickupLocation ?? "");
+    setTransportOffice(employee?.transportOffice === "Yes" || employee?.transportOffice === "No" ? employee.transportOffice : "");
+    setIsEditingTransport(false);
+    updateTransportFieldsMutation.reset();
+  };
 
   const employeeBasePath = location.pathname.startsWith("/super-admin")
     ? "/super-admin/employees"
@@ -213,11 +246,14 @@ export const EmployeeDetailsPage = () => {
             </div>
 
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-900 sm:text-base">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-600 text-white">
-                  <MapPin size={16} />
-                </span>
-                Transport Information
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-slate-900 sm:text-base">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-600 text-white">
+                    <MapPin size={16} />
+                  </span>
+                  Transport Information
+                </div>
+                {!isEditingTransport ? <button type="button" className="btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs" onClick={() => { updateTransportFieldsMutation.reset(); setIsEditingTransport(true); }}><Pencil size={14} /> Edit allowed fields</button> : null}
               </div>
 
               <div className="mt-4 space-y-3 text-sm">
@@ -226,15 +262,22 @@ export const EmployeeDetailsPage = () => {
                   value={employee.officeLocation}
                 />
 
-                <DetailItem
-                  label="Transport Office"
-                  value={employee.transportOffice}
-                />
-
-                <DetailItem
-                  label="Pickup Location"
-                  value={employee.pickupLocation}
-                />
+                {isEditingTransport ? <>
+                  <label className="block rounded-lg border border-blue-200 bg-blue-50/40 p-3.5 sm:p-4">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 sm:text-[11px]">Transport Office</span>
+                    <select className="field mt-1.5" value={transportOffice} onChange={(event) => setTransportOffice(event.target.value as "" | "Yes" | "No")}>
+                      <option value="">Select Yes or No</option>
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  </label>
+                  <label className="block rounded-lg border border-blue-200 bg-blue-50/40 p-3.5 sm:p-4">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 sm:text-[11px]">Pickup Location</span>
+                    <input className="field mt-1.5" value={pickupLocation} onChange={(event) => setPickupLocation(event.target.value)} maxLength={200} /></label>
+                </> : <>
+                  <DetailItem label="Transport Office" value={employee.transportOffice} />
+                  <DetailItem label="Pickup Location" value={employee.pickupLocation} />
+                </>}
                 <DetailItem
                   label="Shift"
                   value={employee.shift}
@@ -247,6 +290,15 @@ export const EmployeeDetailsPage = () => {
                   )}
                 />
               </div>
+              {isEditingTransport ? <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+                {updateTransportFieldsMutation.isError ? <p className="text-sm font-medium text-red-700">{updateTransportFieldsMutation.error instanceof Error ? updateTransportFieldsMutation.error.message : "Could not save transport details."}</p> : null}
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button type="button" className="btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs" onClick={cancelTransportEdit} disabled={updateTransportFieldsMutation.isPending}><X size={14} /> Cancel</button>
+                  <button type="button" className="btn-primary inline-flex items-center gap-1.5 px-3 py-2 text-xs" onClick={() => updateTransportFieldsMutation.mutate()} disabled={updateTransportFieldsMutation.isPending || !pickupLocation.trim() || !transportOffice}>
+                    {updateTransportFieldsMutation.isPending ? <><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/50 border-t-white" /> Saving…</> : <><Save size={14} /> Save changes</>}
+                  </button>
+                </div>
+              </div> : null}
             </div>
           </div>
         </div>

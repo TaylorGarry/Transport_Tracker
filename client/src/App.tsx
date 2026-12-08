@@ -16,6 +16,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { SuperAdminDashboard } from "./pages/SuperAdminDashboard";
 import { TransportManagerDashboard } from "./pages/TransportManagerDashboard";
 import { TransportTimelinePage } from "./features/transport/TransportTimelinePage";
+import { TripLocationHistoryPage } from "./features/transport/TripLocationHistoryPage";
 import { UserManagementPage } from "./features/users/UserManagementPage";
 import { AppShell } from "./layouts/AppShell";
 import { RouteManagementPage } from "./features/routes/RouteManagementPage";
@@ -161,6 +162,14 @@ export const App = () => {
             element={
               <ProtectedRoute roles={[ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER]}>
                 <TransportTimelinePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/trip-location-history"
+            element={
+              <ProtectedRoute roles={[ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER]}>
+                <TripLocationHistoryPage />
               </ProtectedRoute>
             }
           />

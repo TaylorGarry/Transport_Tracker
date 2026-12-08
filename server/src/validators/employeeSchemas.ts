@@ -7,4 +7,10 @@ export const listTaskManagerEmployeesQuerySchema = z.object({
   limit: z.coerce.number().int().positive().max(100).default(20),
 });
 
+export const updateTaskManagerEmployeeTransportFieldsSchema = z.object({
+  pickupLocation: z.string().trim().min(1, "Pickup location is required."),
+  transportOffice: z.enum(["Yes", "No"], { error: "Select Yes or No for Transport Office." }),
+}).strict();
+
 export type ListTaskManagerEmployeesQuery = z.infer<typeof listTaskManagerEmployeesQuerySchema>;
+export type UpdateTaskManagerEmployeeTransportFieldsInput = z.infer<typeof updateTaskManagerEmployeeTransportFieldsSchema>;

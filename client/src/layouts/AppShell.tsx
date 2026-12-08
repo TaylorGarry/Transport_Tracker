@@ -310,6 +310,12 @@ export const AppShell = () => {
             </NavLink>
           ) : null}
 
+          {canViewTransportTimeline ? (
+            <NavLink to="/trip-location-history" className={navClass} onClick={() => setSidebarOpen(false)}>
+              {({ isActive }) => <><MapPinned size={18} className={navIconClass({ isActive })} />Trip Location History</>}
+            </NavLink>
+          ) : null}
+
           {user?.role === ROLES.SUPER_ADMIN ? (
             <div className="mt-5 rounded-xl border border-blue-200/70 bg-gradient-to-br from-blue-50 to-white p-3.5">
               <div className="flex items-center gap-2 text-sm font-bold text-blue-900">

@@ -29,6 +29,13 @@ export const getTaskManagerEmployeeController = asyncHandler(
   }
 );
 
+export const updateTaskManagerEmployeeTransportFieldsController = asyncHandler(
+  async (req: Request, res: Response) => {
+    const employee = await employeeService.updateTaskManagerEmployeeTransportFields(getIdParam(req), req.body);
+    res.status(200).json({ success: true, data: { employee } });
+  },
+);
+
 export const getTaskManagerEmployeeSummaryController = asyncHandler(
   async (_req: Request, res: Response) => {
     const summary = await employeeService.getTaskManagerEmployeeSummary();
