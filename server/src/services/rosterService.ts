@@ -2,6 +2,7 @@ import { Cab } from "../models/Cab";
 import { RosterAssignment } from "../models/RosterAssignment";
 import { Shift } from "../models/Shift";
 import { TripRecord } from "../models/TripRecord";
+import { TripLocationPoint } from "../models/TripLocationPoint";
 import { TransportRequest } from "../models/TransportRequest";
 import { TransportRoute } from "../models/TransportRoute";
 import { User } from "../models/User";
@@ -1297,22 +1298,56 @@ export const getEmployeeLiveDriverLocations = async (employeeIdentifiers: string
     .populate("rosterId")
     .sort({ pickupDateTime: 1 });
 
-  return assignments
-    .filter((assignment) => (assignment.rosterId as any)?.status === "PUBLISHED")
-    .map((assignment) => {
-      const driver = assignment.driverId as any;
-      const cab = assignment.cabId as any;
-      return {
-        assignmentId: assignment._id.toString(),
-        rosterDate: assignment.rosterDate,
-        driver: { name: driver?.name ?? "Driver" },
-        cab: { cabNumber: cab?.cabNumber ?? "" },
-        pickupStatus: assignment.pickupStatus,
-        dropStatus: assignment.dropStatus,
-        liveDriverLocation: assignment.liveDriverLocation,
-        liveTrackingStage: assignment.liveTrackingStage,
-      };
-    });
+  const publishedAssignments = assignments.filter((assignment) => (assignment.rosterId as any)?.status === "PUBLISHED");
+  if (!publishedAssignments.length) return [];
+  const activeTrips = await TripRecord.find({
+    rosterDate: toRosterRangeDate(rosterDate),
+    driverId: { $in: [...new Set(publishedAssignments.map((assignment) => getIdString(assignment.driverId)))] },
+    status: "IN_PROGRESS",
+  }).lean();
+  const activeTripByKey = new Map(activeTrips.map((trip) => [[
+    getIdString(trip.driverId), getIdString(trip.cabId), getIdString(trip.routeId), getIdString(trip.shiftId), trip.tripType,
+  ].join("|"), trip]));
+  if (!activeTrips.length) return [];
+  const pointRows = await TripLocationPoint.find({ tripId: { $in: activeTrips.map((trip) => trip._id) }, expiresAt: { $gt: new Date() } })
+    .sort({ recordedAt: 1, _id: 1 })
+    .lean();
+  const pointsByTrip = new Map<string, typeof pointRows>();
+  pointRows.forEach((point) => {
+    const tripId = getIdString(point.tripId);
+    const list = pointsByTrip.get(tripId) ?? [];
+    list.push(point);
+    pointsByTrip.set(tripId, list);
+  });
+  return publishedAssignments.flatMap((assignment) => {
+    const driver = assignment.driverId as any;
+    const cab = assignment.cabId as any;
+    const trip = (["PICKUP", "DROP"] as const)
+      .map((tripType) => activeTripByKey.get([
+        getIdString(assignment.driverId), getIdString(assignment.cabId), getIdString(assignment.routeId), getIdString(assignment.shiftId), tripType,
+      ].join("|")))
+      .find(Boolean);
+    if (!trip) return [];
+    return [{
+      assignmentId: assignment._id.toString(),
+      tripId: String(trip._id),
+      rosterDate: assignment.rosterDate,
+      tripType: trip.tripType,
+      tripStatus: trip.status,
+      driver: { name: driver?.name ?? "Driver" },
+      cab: { cabNumber: cab?.cabNumber ?? "" },
+      points: (pointsByTrip.get(String(trip._id)) ?? []).map((point) => ({
+        id: String(point._id),
+        latitude: point.latitude,
+        longitude: point.longitude,
+        accuracy: point.accuracy,
+        recordedAt: point.recordedAt,
+        pointType: point.pointType,
+        stage: point.stage,
+        employeeName: point.employeeName,
+      })),
+    }];
+  });
 };
 
 export const getManagerSummary = async (rosterDate: Date = new Date()) => {

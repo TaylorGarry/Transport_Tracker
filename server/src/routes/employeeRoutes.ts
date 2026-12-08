@@ -6,9 +6,13 @@ import {
   getTaskManagerEmployeeSummaryController,
   listTaskManagerEmployeesController,
   getMyTaskManagerProfileController,
+  updateTaskManagerEmployeeTransportFieldsController,
 } from "../controllers/employeeController";
 
 import { PERMISSIONS, ROLES } from "../constants/access";
+import { validate } from "../middlewares/validate";
+import { objectIdSchema } from "../validators/common";
+import { updateTaskManagerEmployeeTransportFieldsSchema } from "../validators/employeeSchemas";
 
 import {
   requireAuth,
@@ -36,3 +40,8 @@ employeeRoutes.get("/summary", getTaskManagerEmployeeSummaryController);
 
 // GET /employees/:id
 employeeRoutes.get("/:id", getTaskManagerEmployeeController);
+employeeRoutes.patch(
+  "/:id/transport-fields",
+  validate({ params: objectIdSchema, body: updateTaskManagerEmployeeTransportFieldsSchema }),
+  updateTaskManagerEmployeeTransportFieldsController,
+);

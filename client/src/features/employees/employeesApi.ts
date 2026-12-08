@@ -83,4 +83,14 @@ export const employeesApi = {
       `/employees/${encodeURIComponent(id)}`
     );
   },
+
+  updateTaskManagerTransportFields(payload: { id: string; pickupLocation: string; transportOffice: "Yes" | "No" }) {
+    return apiClient<{ employee: TaskManagerEmployee }>(
+      `/employees/${encodeURIComponent(payload.id)}/transport-fields`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ pickupLocation: payload.pickupLocation, transportOffice: payload.transportOffice }),
+      },
+    );
+  },
 };

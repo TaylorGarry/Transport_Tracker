@@ -7,6 +7,7 @@ import { EmployeeTransportEvent } from "../models/EmployeeTransportEvent";
 import { getTaskManagerUserModel } from "../models/TaskManagerUser";
 import { RosterAssignment, type LocationCapture } from "../models/RosterAssignment";
 import { TripRecord } from "../models/TripRecord";
+import { recordTripLocationPoint } from "./tripLocationService";
 import { TransportQrToken, type QrStage } from "../models/TransportQrToken";
 import type { AuthUser } from "../models/User";
 import { ApiError } from "../utils/apiError";
@@ -369,6 +370,23 @@ export const scanTransportQr = async (token: string, suppliedDriverLocation: Loc
     ip,
     createdBy: actor.id,
   });
+  const trip = await TripRecord.findOne({
+    rosterDate: assignment.rosterDate,
+    shiftId: assignment.shiftId,
+    driverId: assignment.driverId,
+    cabId: assignment.cabId,
+    routeId: assignment.routeId,
+    tripType: STAGE_INFO[stage].tripType,
+  });
+  if (trip) {
+    await recordTripLocationPoint(trip, driverLocation, {
+      pointType: "QR_SCAN",
+      assignmentId: assignment._id,
+      employeeId: assignment.employeeId,
+      employeeName,
+      stage,
+    });
+  }
   void enrichScannedLocationNames(String(event._id), String(assignment._id), stage, scanTime, location, driverLocation);
   await logAudit({ actor, action: eventTypeForStage(stage), entity: "RosterAssignment", entityId: String(assignment._id), newValue: qrData, ip });
   await rebuildDailyTransportRecordForAssignment(String(assignment._id));

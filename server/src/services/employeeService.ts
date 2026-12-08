@@ -1,6 +1,7 @@
 import { ApiError } from "../utils/apiError";
 import { getTaskManagerUserModel } from "../models/TaskManagerUser";
 import mongoose from "mongoose";
+import type { UpdateTaskManagerEmployeeTransportFieldsInput } from "../validators/employeeSchemas";
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -378,6 +379,24 @@ export const getTaskManagerEmployeeById = async (id: string) => {
   }
 
   return sanitizeTaskManagerUser(user as Record<string, unknown>);
+};
+
+export const updateTaskManagerEmployeeTransportFields = async (
+  id: string,
+  input: UpdateTaskManagerEmployeeTransportFieldsInput,
+) => {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new ApiError(400, "Invalid employee ID.", "INVALID_EMPLOYEE_ID");
+  }
+  const TaskManagerUser = getTaskManagerUserModel();
+  const result = await TaskManagerUser.updateOne(
+    { _id: id, ...taskManagerEmployeeFilter },
+     { $set: { pickupLocation: input.pickupLocation, transportOffice: input.transportOffice } },
+  );
+  if (result.matchedCount === 0) {
+    throw new ApiError(404, "Employee not found.", "EMPLOYEE_NOT_FOUND");
+  }
+  return getTaskManagerEmployeeById(id);
 };
 
 export const getTaskManagerEmployeeSummary = async () => {

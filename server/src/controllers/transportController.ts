@@ -7,6 +7,7 @@ import * as transportService from "../services/transportOperationService";
 import * as transportQrService from "../services/transportQrService";
 import * as transportTimelineService from "../services/transportTimelineService";
 import * as rosterService from "../services/rosterService";
+import * as tripLocationService from "../services/tripLocationService";
 import { asyncHandler } from "../utils/asyncHandler";
 
 const getIdParam = (req: Request): string => req.params.id as string;
@@ -43,6 +44,19 @@ export const getEmployeeLiveDriverLocations = asyncHandler(async (req: Request, 
   const rosterDate = new Date(`${String(req.query.rosterDate)}T00:00:00.000Z`);
   const locations = await rosterService.getEmployeeLiveDriverLocations(employeeIdentifiers, rosterDate);
   res.json({ success: true, data: { items: locations } });
+});
+
+export const listManagerTripLocationHistory = asyncHandler(async (req: Request, res: Response) => {
+  const rosterDate = req.query.rosterDate
+    ? new Date(`${String(req.query.rosterDate)}T00:00:00.000Z`)
+    : undefined;
+  const trips = await tripLocationService.listManagerTripsWithLocations(rosterDate);
+  res.json({ success: true, data: { items: trips } });
+});
+
+export const getManagerTripLocationHistory = asyncHandler(async (req: Request, res: Response) => {
+  const history = await tripLocationService.getManagerTripWithLocations(getIdParam(req));
+  res.json({ success: true, data: history });
 });
 
 export const createEmployeeQr = asyncHandler(async (req: Request, res: Response) => {
