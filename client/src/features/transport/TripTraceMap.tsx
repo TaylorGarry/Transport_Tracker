@@ -27,6 +27,8 @@ export const TripTraceMap = ({ points }: { points: TripTracePoint[] }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(960);
   const [zoomOffset, setZoomOffset] = useState(0);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const dragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -58,10 +60,11 @@ export const TripTraceMap = ({ points }: { points: TripTracePoint[] }) => {
       x: projected[index].x - leftWorld,
       y: projected[index].y - topWorld,
     }));
-    const firstTileX = Math.floor(leftWorld / TILE_SIZE);
-    const lastTileX = Math.floor((leftWorld + width) / TILE_SIZE);
-    const firstTileY = Math.floor(topWorld / TILE_SIZE);
-    const lastTileY = Math.floor((topWorld + HEIGHT) / TILE_SIZE);
+    // Load a buffer around the visible area so panning does not reveal empty space immediately.
+    const firstTileX = Math.floor((leftWorld - width) / TILE_SIZE);
+    const lastTileX = Math.floor((leftWorld + width * 2) / TILE_SIZE);
+    const firstTileY = Math.floor((topWorld - HEIGHT) / TILE_SIZE);
+    const lastTileY = Math.floor((topWorld + HEIGHT * 2) / TILE_SIZE);
     const tileCount = 2 ** zoom;
     const tiles = [];
     for (let tileY = firstTileY; tileY <= lastTileY; tileY += 1) {
@@ -75,9 +78,25 @@ export const TripTraceMap = ({ points }: { points: TripTracePoint[] }) => {
   }, [points, width, zoomOffset]);
 
   return <div className="relative overflow-hidden bg-slate-100" ref={containerRef}>
-    <div className="relative h-[430px] w-full" role="img" aria-label="Trip route map with location trail and QR scan markers">
-      {map?.tiles.map((tile) => <img key={tile.key} src={tile.src} alt="" className="absolute h-64 w-64 max-w-none" style={{ left: tile.x, top: tile.y }} draggable={false} />)}
-      {map && <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${width} ${HEIGHT}`} aria-hidden="true">
+    <div className="relative h-[430px] w-full cursor-grab touch-none select-none active:cursor-grabbing" aria-label="Trip route map with location trail and QR scan markers"
+      onPointerDown={(event) => {
+        if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
+        dragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        const drag = dragRef.current;
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        const dx = event.clientX - drag.x;
+        const dy = event.clientY - drag.y;
+        dragRef.current = { ...drag, x: event.clientX, y: event.clientY };
+        setPan((position) => ({ x: position.x + dx, y: position.y + dy }));
+      }}
+      onPointerUp={(event) => { if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null; }}
+      onPointerCancel={() => { dragRef.current = null; }}>
+      <div className="absolute inset-0" style={{ transform: `translate(${pan.x}px, ${pan.y}px)` }}>
+      {map?.tiles.map((tile) => <img key={tile.key} src={tile.src} alt="" className="pointer-events-none absolute h-64 w-64 max-w-none" style={{ left: tile.x, top: tile.y }} draggable={false} />)}
+      {map && <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${width} ${HEIGHT}`} aria-hidden="true">
         {map.placed.length > 1 && <polyline points={map.placed.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke="#16a34a" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" opacity="0.88" />}
         {map.placed.map((point, index) => {
           const isQr = point.pointType === "QR_SCAN";
@@ -89,6 +108,7 @@ export const TripTraceMap = ({ points }: { points: TripTracePoint[] }) => {
           </g>;
         })}
       </svg>}
+      </div>
       <div className="absolute right-3 top-3 flex flex-col overflow-hidden rounded-lg border border-slate-300 bg-white shadow">
         <button type="button" aria-label="Zoom in" className="h-9 w-9 text-lg font-bold text-slate-700 hover:bg-slate-50" onClick={() => setZoomOffset((value) => Math.min(5, value + 1))}>+</button>
         <button type="button" aria-label="Zoom out" className="h-9 w-9 border-t text-lg font-bold text-slate-700 hover:bg-slate-50" onClick={() => setZoomOffset((value) => Math.max(-5, value - 1))}>−</button>
