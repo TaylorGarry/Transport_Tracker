@@ -15,6 +15,7 @@ import { routeRoutes } from "./routes/routeRoutes";
 import { shiftRoutes } from "./routes/shiftRoutes";
 import { transportRoutes } from "./routes/transportRoutes";
 import { userRoutes } from "./routes/userRoutes";
+import { deviceRoutes } from "./routes/deviceRoutes";
 
 export const app = express();
 
@@ -31,6 +32,7 @@ app.get("/health", (_req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/devices", deviceRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/employees", employeeRoutes);
 app.use("/api/drivers", driverRoutes);

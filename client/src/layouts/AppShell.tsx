@@ -4,6 +4,7 @@ import {
   CarFront,
   CalendarDays,
   Clock3,
+  Fingerprint,
   LayoutDashboard,
   LogOut,
   MapPinned,
@@ -54,6 +55,7 @@ export const AppShell = () => {
     user?.permissions.includes(PERMISSIONS.MANAGE_ROSTERS);
   const canViewTransportTimeline =
     user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.TRANSPORT_MANAGER;
+  const canManageDevices = canViewTransportTimeline;
 
   const dashboardPath =
     user?.role === ROLES.SUPER_ADMIN
@@ -232,6 +234,12 @@ export const AppShell = () => {
                   Drivers
                 </>
               )}
+            </NavLink>
+          ) : null}
+
+          {canManageDevices ? (
+            <NavLink to="/device-management" className={navClass} onClick={() => setSidebarOpen(false)}>
+              {({ isActive }) => <><Fingerprint size={18} className={navIconClass({ isActive })} />Device Management</>}
             </NavLink>
           ) : null}
 

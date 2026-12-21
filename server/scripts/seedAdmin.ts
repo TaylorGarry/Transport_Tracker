@@ -24,9 +24,6 @@ const seedAdmin = async (): Promise<void> => {
     if (!existing.isActive) {
       existing.isActive = true;
       await existing.save();
-      console.log(`SuperAdmin reactivated: ${email}`);
-    } else {
-      console.log(`SuperAdmin already exists: ${email}`);
     }
     return;
   }
@@ -39,8 +36,6 @@ const seedAdmin = async (): Promise<void> => {
     permissions: [],
     isActive: true,
   });
-
-  console.log(`SuperAdmin created: ${email}`);
 };
 
 seedAdmin()

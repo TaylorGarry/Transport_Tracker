@@ -277,16 +277,6 @@ export const DriverDashboard = () => {
       mode === "START"
         ? transportApi.startTrip(tripPayload(group, tripType))
         : transportApi.endTrip(tripPayload(group, tripType)),
-    onMutate: (variables) => {
-      console.log("[DriverDashboard] trip button clicked", {
-        mode: variables.mode,
-        tripType: variables.tripType,
-        rosterDate: variables.group.rosterDate,
-        shiftId: variables.group.shiftId,
-        cabId: variables.group.cabId,
-        routeId: variables.group.routeId,
-      });
-    },
     onSuccess: async (_data, variables) => {
       setPageError(null);
       setPageMessage(
@@ -373,24 +363,6 @@ export const DriverDashboard = () => {
       ),
     [groups],
   );
-
-  useEffect(() => {
-    if (!rosterQuery.data) return;
-    console.log("[DriverDashboard] rosterDate", rosterDate, "groups", rosterQuery.data);
-    console.table(
-      groups.flatMap((group) =>
-        group.employees.map((employee) => ({
-          rosterDate: group.rosterDate,
-          employee: employee.employee.name,
-          requestType: employee.transportRequestType ?? "-",
-          requestStatus: employee.transportRequestStatus ?? "-",
-          transportStatus: employee.transportStatus ?? "-",
-          exceptionReason: employee.exceptionReason ?? "-",
-        })),
-      ),
-    );
-    console.log("[DriverDashboard] approved cab reassign employees", approvedReassignEmployees);
-  }, [approvedReassignEmployees, rosterDate, rosterQuery.data]);
 
   return (
     <section

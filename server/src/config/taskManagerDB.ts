@@ -38,13 +38,8 @@ export const connectTaskManagerDB = async (): Promise<Connection> => {
     connection.on("disconnected", () => {
       console.warn("[TaskManager DB] Disconnected");
     });
-
     await connection.asPromise();
-
     taskManagerConnection = connection;
-
-    console.log("[TaskManager DB] Connected successfully");
-
     return connection;
   })();
 

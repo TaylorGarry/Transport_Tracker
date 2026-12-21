@@ -3,23 +3,24 @@ import { env } from "./env";
 import { RosterAssignment } from "../models/RosterAssignment";
 import { TransportQrToken } from "../models/TransportQrToken";
 import { TripLocationPoint } from "../models/TripLocationPoint";
+import { RegisteredDevice } from "../models/RegisteredDevice";
+import { DeviceRegistrationHistory } from "../models/DeviceRegistrationHistory";
+import { DeviceAuthChallenge } from "../models/DeviceAuthChallenge";
+import { DeviceRequestNonce } from "../models/DeviceRequestNonce";
 import { connectTaskManagerDB } from "./taskManagerDB";
 
 export const connectDatabase = async (): Promise<void> => {
   // Connect to the primary Transport Tracker database
   await mongoose.connect(env.mongoUri);
-
-  console.log("Transport Tracker MongoDB connected");
-
   // Connect to the TaskManager database
   await connectTaskManagerDB();
-
-  console.log("TaskManager MongoDB connected");
 
   // Preserve existing index synchronization
   await RosterAssignment.syncIndexes();
   await TransportQrToken.syncIndexes();
   await TripLocationPoint.syncIndexes();
-
-  console.log("All database connections initialized");
+  await RegisteredDevice.syncIndexes();
+  await DeviceRegistrationHistory.syncIndexes();
+  await DeviceAuthChallenge.syncIndexes();
+  await DeviceRequestNonce.syncIndexes();
 };
