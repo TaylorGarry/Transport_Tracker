@@ -1,8 +1,9 @@
 import { tokenStore } from "./tokenStore";
 import type { ApiEnvelope, ApiErrorBody } from "../types/api";
+import { signApiRequest } from "../features/auth/deviceIdentity";
 
-// const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api";
-const API_URL = import.meta.env.VITE_API_URL ?? "https://transport-tracker-ekjal.ondigitalocean.app/api";
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api";
+// const API_URL = import.meta.env.VITE_API_URL ?? "https://transport-tracker-ekjal.ondigitalocean.app/api";
 
 export class ApiClientError extends Error {
   status: number;
@@ -21,6 +22,14 @@ interface RequestOptions extends RequestInit {
   auth?: boolean;
 }
 
+const requiresDeviceProof = (token: string): boolean => {
+  try {
+    const encoded = token.split(".")[1].replaceAll("-", "+").replaceAll("_", "/");
+    const payload = JSON.parse(atob(encoded)) as { role?: string };
+    return payload.role !== "SUPER_ADMIN" && payload.role !== "TRANSPORT_MANAGER";
+  } catch { return true; }
+};
+
 export const apiClient = async <T>(
   path: string,
   options: RequestOptions = {},
@@ -34,6 +43,15 @@ export const apiClient = async <T>(
 
   if (options.auth !== false && token) {
     headers.set("Authorization", `Bearer ${token}`);
+    if (requiresDeviceProof(token)) {
+      const requestUrl = new URL(`${API_URL}${path}`, window.location.origin);
+      const requestPath = requestUrl.pathname + requestUrl.search;
+      const proof = await signApiRequest(options.method ?? "GET", requestPath, token);
+      headers.set("X-Device-Id", proof.deviceId);
+      headers.set("X-Device-Timestamp", proof.timestamp);
+      headers.set("X-Device-Nonce", proof.nonce);
+      headers.set("X-Device-Signature", proof.signature);
+    }
   }
 
   const response = await fetch(`${API_URL}${path}`, {

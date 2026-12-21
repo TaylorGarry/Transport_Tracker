@@ -20,6 +20,7 @@ import { TripLocationHistoryPage } from "./features/transport/TripLocationHistor
 import { UserManagementPage } from "./features/users/UserManagementPage";
 import { AppShell } from "./layouts/AppShell";
 import { RouteManagementPage } from "./features/routes/RouteManagementPage";
+import { DeviceManagementPage } from "./features/devices/DeviceManagementPage";
 
 export const App = () => {
   return (
@@ -41,6 +42,14 @@ export const App = () => {
             element={
               <ProtectedRoute roles={[ROLES.SUPER_ADMIN]}>
                 <UserManagementPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/device-management"
+            element={
+              <ProtectedRoute roles={[ROLES.SUPER_ADMIN, ROLES.TRANSPORT_MANAGER]}>
+                <DeviceManagementPage />
               </ProtectedRoute>
             }
           />

@@ -45,6 +45,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const data = await loginMutation.mutateAsync({
           identifier: payload.identifier,
           password: payload.password,
+          replacementCode: payload.replacementCode,
         });
         tokenStore.set(data.token, payload.remember);
         setToken(data.token);

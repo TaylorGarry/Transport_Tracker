@@ -4,7 +4,6 @@ import type { RosterAssignment, TransportRequest, TransportRequestStatus, Transp
 export type { TransportRequestType } from "../../types/api";
 
 export type TripType = "PICKUP" | "DROP";
-// export type OtpPurpose = "START" | "END";
 export type QrStage = "START_PICKUP" | "END_PICKUP" | "START_DROP" | "END_DROP";
 
 export interface TripGroupPayload {
@@ -100,18 +99,6 @@ export const transportApi = {
   managerTripLocationDetail(tripId: string) {
     return apiClient<ManagerTripLocationDetail>(`/transport/location-history/${encodeURIComponent(tripId)}`);
   },
-  // generateOtp(payload: { assignmentId: string; tripType: TripType; otpPurpose?: OtpPurpose }) {
-  //   return apiClient<{ otp: { otpId: string; expiresAt: string; emailSent?: boolean; emailError?: string } }>("/transport/driver/otp/generate", {
-  //     method: "POST",
-  //     body: JSON.stringify(payload),
-  //   });
-  // },
-  // verifyOtp(payload: { assignmentId: string; tripType: TripType; otpPurpose?: OtpPurpose; otp: string; location?: LocationPayload }) {
-  //   return apiClient<{ assignment: RosterAssignment }>("/transport/driver/otp/verify", {
-  //     method: "POST",
-  //     body: JSON.stringify(payload),
-  //   });
-  // },
   createEmployeeQr(payload: { assignmentId: string; stage: QrStage; location: LocationPayload }) {
     return apiClient<{ qr: { token: string; expiresAt: string; stage: QrStage; scheduledAt: string; location: string; employeeLocation: LocationPayload } }>("/transport/employee/qr", {
       method: "POST",

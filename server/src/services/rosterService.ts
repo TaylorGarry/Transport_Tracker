@@ -369,12 +369,7 @@ const getBulkAssignmentRows = (input: BulkRosterAssignmentInput) => {
 
 // Get bulk roster dates with proper timezone handling
 const getBulkRosterDates = (input: BulkRosterAssignmentInput): Date[] => {
-  console.log('===== getBulkRosterDates START =====');
-  console.log('Input rosterDates:', input.rosterDates);
-  console.log('Input rosterDate:', input.rosterDate);
-
   const dates = input.rosterDates?.length ? input.rosterDates : input.rosterDate ? [input.rosterDate] : [];
-  console.log('Raw dates array:', dates);
 
   if (dates.length === 0) {
     throw new ApiError(400, "At least one roster date is required.", "ROSTER_DATE_REQUIRED");
@@ -387,14 +382,11 @@ const getBulkRosterDates = (input: BulkRosterAssignmentInput): Date[] => {
   for (const date of dates) {
     // Convert to Date if string
     const dateObj = date instanceof Date ? date : new Date(date);
-    console.log(`Processing date: ${date}, as Date: ${dateObj.toISOString()}`);
 
     // Roster dates are calendar dates. Keep the UTC date produced by the API
     // schema instead of letting the server timezone shift it to the prior day.
     const normalized = toRosterRangeDate(dateObj);
     const key = normalized.toISOString().slice(0, 10);
-    console.log(`Normalized: ${normalized.toISOString()}, key: ${key}`);
-
     if (!uniqueDateKeys.has(key)) {
       uniqueDateKeys.add(key);
       normalizedDates.push(normalized);
@@ -402,8 +394,6 @@ const getBulkRosterDates = (input: BulkRosterAssignmentInput): Date[] => {
   }
 
   const sortedDates = normalizedDates.sort((a, b) => a.getTime() - b.getTime());
-  console.log('Final sorted dates:', sortedDates.map(d => d.toISOString()));
-  console.log('===== getBulkRosterDates END =====');
 
   return sortedDates;
 };
@@ -474,31 +464,22 @@ const getWeekRange = (value: Date) => {
 
 // Ensure roster date falls within the week
 const ensureRosterDateWithinWeek = (roster: { weekStartDate: Date; weekEndDate: Date }, rosterDate: Date) => {
-  console.log('===== ensureRosterDateWithinWeek START =====');
 
   // Normalize all dates to start of day for comparison
   const date = toRosterRangeDate(rosterDate);
   const start = toRosterRangeDate(roster.weekStartDate);
   const end = toRosterRangeDate(roster.weekEndDate);
 
-  console.log(`Roster date to validate: ${date.toISOString().slice(0, 10)} (${date.getTime()})`);
-  console.log(`Week start: ${start.toISOString().slice(0, 10)} (${start.getTime()})`);
-  console.log(`Week end: ${end.toISOString().slice(0, 10)} (${end.getTime()})`);
-
   // Check if date is within range
   const isWithinRange = date.getTime() >= start.getTime() && date.getTime() <= end.getTime();
-  console.log(`Is within range? ${isWithinRange}`);
 
   if (!isWithinRange) {
-    console.log(`ERROR: Date ${date.toISOString().slice(0, 10)} is outside week range ${start.toISOString().slice(0, 10)} - ${end.toISOString().slice(0, 10)}`);
     throw new ApiError(
       400,
       `Roster date ${date.toISOString().slice(0, 10)} must fall within the selected roster week (${start.toISOString().slice(0, 10)} - ${end.toISOString().slice(0, 10)}).`,
       "INVALID_ROSTER_DATE"
     );
   }
-
-  console.log('===== ensureRosterDateWithinWeek END =====');
 };
 
 const buildRosterFilter = (query: ListRostersQuery): Record<string, unknown> => {
@@ -835,20 +816,9 @@ export const createRosterAssignment = async (input: CreateRosterAssignmentInput)
 
 // Create bulk roster assignments with proper date handling
 export const createBulkRosterAssignments = async (input: BulkRosterAssignmentInput) => {
-  console.log('===== createBulkRosterAssignments START =====');
-  console.log('Input received:', JSON.stringify(input, (key, value) => {
-    if (value instanceof Date) return value.toISOString();
-    return value;
-  }, 2));
-
   const roster = await ensureRoster(input.rosterId);
-  console.log(`Roster found: ${roster._id}, week: ${roster.weekStartDate.toISOString()} - ${roster.weekEndDate.toISOString()}`);
-
   const rosterDates = getBulkRosterDates(input);
-  console.log(`Processing ${rosterDates.length} roster dates`);
-
   for (const rosterDate of rosterDates) {
-    console.log(`Validating date: ${rosterDate.toISOString()}`);
     ensureRosterDateWithinWeek(roster as any, rosterDate);
   }
 
@@ -947,8 +917,6 @@ export const createBulkRosterAssignments = async (input: BulkRosterAssignmentInp
       };
     });
   });
-
-  console.log(`Creating ${documents.length} assignment documents`);
   const created = await RosterAssignment.insertMany(documents, { ordered: true });
 
   await Promise.all(created.map((assignment) => rebuildDailyTransportRecordForAssignment(assignment._id.toString())));
@@ -962,9 +930,6 @@ export const createBulkRosterAssignments = async (input: BulkRosterAssignmentInp
     .populate("shiftId")
     .populate("rosterId")
     .sort({ pickupDateTime: 1 });
-
-  console.log(`Successfully created ${populated.length} assignments`);
-  console.log('===== createBulkRosterAssignments END =====');
 
   return {
     rosterAssignments: await serializeAssignments(populated as any[], employeeLookup),
@@ -1484,17 +1449,6 @@ const groupAssignmentsForDashboard = (
       };
     const resolvedRequest = resolveTransportRequest(requestLookup, assignment.id, assignment.employeeId, assignment.rosterDate);
     const request = resolvedRequest && toDateKey(new Date(resolvedRequest.rosterDate ?? 0)) === toDateKey(new Date(assignment.rosterDate)) ? resolvedRequest : undefined;
-    if (resolvedRequest) {
-      console.log("[ROSTER_SERVICE] Dashboard request scope", {
-        assignmentId: assignment.id,
-        assignmentDate: new Date(assignment.rosterDate).toISOString(),
-        requestId: resolvedRequest.id,
-        requestStatus: resolvedRequest.status,
-        requestType: resolvedRequest.requestType,
-        requestDate: resolvedRequest.rosterDate?.toISOString(),
-        dateMatched: Boolean(request),
-      });
-    }
     const derivedTransportStatus =
       request?.status === "APPROVED" && request.requestType === "CAB_REASSIGNMENT"
         ? "CAB_ARRANGED"

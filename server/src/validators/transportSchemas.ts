@@ -48,8 +48,6 @@ export const reviewTransportRequestSchema = z.object({
 });
 
 export type StartTripInput = z.infer<typeof startTripSchema>;
-// export type GenerateOtpInput = z.infer<typeof generateOtpSchema>;
-// export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
 export type EmployeeInformedInput = z.infer<typeof employeeInformedSchema>;
 export type CreateTransportRequestInput = z.infer<typeof createTransportRequestSchema>;
 export type ReviewTransportRequestInput = z.infer<typeof reviewTransportRequestSchema>;

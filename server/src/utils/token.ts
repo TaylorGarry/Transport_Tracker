@@ -6,6 +6,8 @@ export interface TokenPayload {
   userId: string;
   role: Role;
   source?: "legacy" | "taskManager";
+  deviceId?: string;
+  deviceVersion?: number;
 }
 
 export const signAccessToken = (payload: TokenPayload): string => {

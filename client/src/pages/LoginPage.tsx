@@ -22,6 +22,7 @@ import { routeForRole } from "../features/auth/routeForRole";
 const loginSchema = z.object({
   identifier: z.string().min(1, "Email or employee ID is required."),
   password: z.string().min(1, "Password is required."),
+  replacementCode: z.string().optional(),
   remember: z.boolean(),
 });
 
@@ -39,6 +40,7 @@ export const LoginPage = () => {
     defaultValues: {
       identifier: "",
       password: "",
+      replacementCode: "",
       remember: true,
     },
   });
@@ -502,6 +504,11 @@ export const LoginPage = () => {
                       {form.formState.errors.password.message}
                     </p>
                   ) : null}
+
+                  <div>
+                    <label htmlFor="replacementCode" className="text-xs font-semibold text-slate-700">Device replacement code <span className="font-normal text-slate-500">(if authorized)</span></label>
+                    <input id="replacementCode" autoComplete="one-time-code" inputMode="numeric" maxLength={200} className="field mt-1.5 text-sm" placeholder="6-digit authorization code" {...form.register("replacementCode")} />
+                  </div>
 
                 </div>
 

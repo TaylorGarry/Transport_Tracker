@@ -9,7 +9,12 @@ import type {
 } from "../validators/authSchemas";
 
 export const login = asyncHandler(async (req: Request<object, object, LoginInput>, res: Response) => {
-  const data = await authService.login(req.body);
+  const data = await authService.beginLogin(req.body);
+  res.json({ success: true, data });
+});
+
+export const completeDeviceLogin = asyncHandler(async (req: Request, res: Response) => {
+  const data = await authService.completeDeviceLogin(req.body);
   res.json({ success: true, data });
 });
 

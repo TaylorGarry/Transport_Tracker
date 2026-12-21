@@ -6,12 +6,14 @@ import {
   changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
+  deviceLoginCompleteSchema,
   resetPasswordSchema,
 } from "../validators/authSchemas";
 
 export const authRoutes = Router();
 
 authRoutes.post("/login", validate({ body: loginSchema }), authController.login);
+authRoutes.post("/device-login/complete", validate({ body: deviceLoginCompleteSchema }), authController.completeDeviceLogin);
 authRoutes.post("/logout", requireAuth, authController.logout);
 authRoutes.get("/me", requireAuth, authController.me);
 authRoutes.post(
