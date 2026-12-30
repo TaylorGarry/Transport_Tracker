@@ -1,0 +1,11 @@
+services:
+  transport-tracker:
+    build: .
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    environment:
+      PORT: 5000
+      VALHALLA_BASE_URL: http://127.0.0.1:8002
+    restart: unless-stopped

@@ -5,6 +5,10 @@ import { RosterAssignment, type LocationCapture } from "../models/RosterAssignme
 import { TransportRequest } from "../models/TransportRequest";
 import { TripRecord, type TripType } from "../models/TripRecord";
 import { TripLocationPoint } from "../models/TripLocationPoint";
+import { TripTrackingSummary } from "../models/TripTrackingSummary";
+import { publishLiveTrackingEvent } from "./trackingLiveEvents";
+import { queueTripRouteFinalization } from "./tripRouteFinalizationService";
+import { classifyMovementObservation, haversineMeters, shouldPersistLowMovementSample } from "./gpsMovement";
 import { WeeklyRoster } from "../models/WeeklyRoster"; 
 import { ApiError } from "../utils/apiError";
 import { logAudit } from "./auditService";
@@ -237,13 +241,19 @@ export const startTrip = async (input: StartTripInput, actor: AuthUser, ip?: str
     { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
   );
 
+  await TripTrackingSummary.updateOne(
+    { tripId: trip._id },
+    { $setOnInsert: { driverId: trip.driverId, vehicleId: trip.cabId, trackingStatus: "active", movementStatus: "unknown", startedAt: trip.startTimestamp ?? new Date(), qrMarkers: [], lowMovementCount: 0 } },
+    { upsert: true },
+  ).catch((error) => console.error("[TRIP_TRACKING] Could not initialize trip summary", { tripId: String(trip._id), error }));
+
 
   const update = input.tripType === "PICKUP" ? { pickupStatus: "IN_PROGRESS" } : { dropStatus: "IN_PROGRESS" };
   const transportAssignments = assignments.filter(requiresAssignedTransport);
 
   await RosterAssignment.updateMany(
     { _id: { $in: transportAssignments.map((assignment) => assignment._id) } },
-    { $set: { ...update, liveTrackingStage: input.tripType }, $unset: { liveDriverLocation: 1 } },
+    { $set: { ...update, liveTrackingStage: input.tripType }, $unset: { liveDriverLocation: 1, liveMovementStatus: 1 } },
   );
 
   await Promise.all(assignments.map((assignment) => rebuildDailyTransportRecordForAssignment(assignment._id.toString())));
@@ -275,6 +285,18 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
   trip.endTimestamp = new Date();
   trip.endIp = ip;
   await trip.save();
+  await TripTrackingSummary.updateOne(
+    { tripId: trip._id },
+    { $set: { trackingStatus: "finalizing", routeStatus: "pending", completedAt: trip.endTimestamp, expiresAt: new Date(trip.endTimestamp.getTime() + env.tripHistoryRetentionDays * 24 * 60 * 60 * 1000) } },
+    { upsert: true, setDefaultsOnInsert: true },
+  ).catch((error) => console.error("[TRIP_TRACKING] Could not mark trip finalizing", { tripId: String(trip._id), error }));
+  try {
+    const qrPoints = await TripLocationPoint.find({ tripId: trip._id, pointType: "QR_SCAN" }).sort({ recordedAt: 1, _id: 1 }).select("latitude longitude accuracy recordedAt stage employeeName").lean();
+    await TripTrackingSummary.updateOne({ tripId: trip._id }, { $set: { qrMarkers: qrPoints.map((point) => ({ latitude: point.latitude, longitude: point.longitude, accuracy: point.accuracy, recordedAt: point.recordedAt, stage: point.stage, employeeName: point.employeeName })) } });
+  } catch (error) {
+    console.error("[TRIP_TRACKING] Could not snapshot trip QR markers", { tripId: String(trip._id), error });
+  }
+  queueTripRouteFinalization(trip._id);
   await retainTripLocationHistoryForAWeekAfterEnd(trip._id, trip.endTimestamp);
   for (const assignment of assignments) {
     if (!requiresAssignedTransport(assignment)) continue;
@@ -307,13 +329,13 @@ export const endTrip = async (input: StartTripInput, actor: AuthUser, ip?: strin
 
   await RosterAssignment.updateMany(
     { rosterDate: first.rosterDate, shiftId: first.shiftId, driverId: first.driverId, cabId: first.cabId, routeId: first.routeId, status: "ASSIGNED" },
-    { $unset: { liveTrackingStage: 1, liveDriverLocation: 1 } },
+    { $unset: { liveTrackingStage: 1, liveDriverLocation: 1, liveMovementStatus: 1 } },
   );
   await logAudit({ actor, action: `${input.tripType}_TRIP_ENDED`, entity: "TripRecord", entityId: trip._id.toString(), ip });
   return trip;
 };
 
-export const updateLiveDriverLocation = async (input: StartTripInput & LocationCapture, actor: AuthUser) => {
+export const updateLiveDriverLocation = async (input: StartTripInput & LocationCapture & { recordedAt?: Date; eventId?: string; deviceId?: string; platform?: "web" | "android" | "ios" }, actor: AuthUser) => {
   const assignments = await findDriverGroupAssignments(input, actor.id);
   const first = assignments[0];
   const trip = await TripRecord.findOne({
@@ -327,17 +349,83 @@ export const updateLiveDriverLocation = async (input: StartTripInput & LocationC
   if (!trip || trip.status !== "IN_PROGRESS") {
     throw new ApiError(409, "Live location can only be shared during an active trip.", "TRIP_NOT_IN_PROGRESS");
   }
-  const pointType = (await TripLocationPoint.exists({ tripId: trip._id })) ? "LOCATION" : "TRIP_START";
-  const location = { latitude: input.latitude, longitude: input.longitude, accuracy: input.accuracy, timestamp: new Date() };
-  await recordTripLocationPoint(trip, location, { pointType });
+  const now = new Date();
+  const recordedAt = input.recordedAt ?? now;
+  if (!Number.isFinite(recordedAt.getTime()) || recordedAt.getTime() > now.getTime() + 60_000 || recordedAt < (trip.startTimestamp ?? new Date(0))) {
+    throw new ApiError(400, "Location timestamp is outside the active trip window.", "INVALID_LOCATION_TIMESTAMP");
+  }
+  const summary = await TripTrackingSummary.findOneAndUpdate(
+    { tripId: trip._id, trackingStatus: "active" },
+    { $setOnInsert: { driverId: trip.driverId, vehicleId: trip.cabId, trackingStatus: "active", movementStatus: "unknown", startedAt: trip.startTimestamp ?? now, qrMarkers: [], lowMovementCount: 0 } },
+    { upsert: true, returnDocument: "after" },
+  );
+  const latestLocation = summary.latestLocation;
+  const previous = latestLocation &&
+    Number.isFinite(latestLocation.latitude) &&
+    Number.isFinite(latestLocation.longitude) &&
+    latestLocation.recordedAt instanceof Date &&
+    Number.isFinite(latestLocation.recordedAt.getTime())
+    ? latestLocation
+    : undefined;
+  const pointType = previous || await TripLocationPoint.exists({ tripId: trip._id }) ? "LOCATION" : "TRIP_START";
+  if (input.eventId && summary.lastEventId === input.eventId) return { updated: 0, matched: 0, tripId: trip._id.toString(), pointType, duplicate: true };
+  if (previous && recordedAt.getTime() === previous.recordedAt.getTime()) {
+    await TripTrackingSummary.updateOne({ tripId: trip._id, trackingStatus: "active" }, { $set: { heartbeatAt: now, ...(input.eventId ? { lastEventId: input.eventId } : {}) } });
+    const updateResult = await RosterAssignment.updateMany(
+      { _id: { $in: assignments.map((assignment) => assignment._id) }, driverId: actor.id, status: "ASSIGNED" },
+      { $set: { liveDriverLocation: { latitude: input.latitude, longitude: input.longitude, accuracy: input.accuracy, timestamp: recordedAt }, liveTrackingStage: input.tripType, liveMovementStatus: summary.movementStatus } },
+    );
+    publishLiveTrackingEvent({ tripId: trip._id.toString(), driverId: String(trip.driverId), vehicleId: String(trip.cabId), latitude: input.latitude!, longitude: input.longitude!, accuracy: input.accuracy, recordedAt, receivedAt: now, movementStatus: summary.movementStatus });
+    return { updated: updateResult.modifiedCount, matched: updateResult.matchedCount, tripId: trip._id.toString(), pointType, movementStatus: summary.movementStatus, saved: false, heartbeat: true };
+  }
+  if (previous && recordedAt < previous.recordedAt) {
+    try {
+      await recordTripLocationPoint(trip, { latitude: input.latitude, longitude: input.longitude, accuracy: input.accuracy, timestamp: recordedAt }, { pointType, eventId: input.eventId, platform: input.platform, deviceId: input.deviceId });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000 && input.eventId) return { updated: 0, matched: 0, tripId: trip._id.toString(), pointType, duplicate: true };
+      throw error;
+    }
+    return { updated: 0, matched: 0, tripId: trip._id.toString(), pointType, historical: true, saved: true };
+  }
+  const distance = previous ? haversineMeters(previous.latitude, previous.longitude, input.latitude!, input.longitude!) : Number.POSITIVE_INFINITY;
+  const observation = previous ? classifyMovementObservation(distance, input.accuracy, env.gpsMovementThresholdMeters, env.gpsPoorAccuracyMeters) : "unreliable";
+  const accuracyGood = observation !== "unreliable";
+  const moved = observation === "moved";
+  let movementStatus = summary.movementStatus;
+  let savePoint = !previous;
+  if (!previous) {
+    movementStatus = "unknown";
+  } else if (moved) {
+    movementStatus = "moving";
+    savePoint = true;
+  } else if (accuracyGood) {
+    const lowMovementCount = summary.lowMovementCount + 1;
+    movementStatus = lowMovementCount >= env.gpsStationaryObservations ? "stationary" : (summary.movementStatus === "unknown" ? "unknown" : summary.movementStatus);
+    await TripTrackingSummary.updateOne({ tripId: trip._id, trackingStatus: "active" }, { $set: { lowMovementCount, movementStatus, latestLocation: { latitude: input.latitude, longitude: input.longitude, accuracy: input.accuracy, recordedAt }, heartbeatAt: now, ...(input.eventId ? { lastEventId: input.eventId } : {}) } });
+    savePoint = shouldPersistLowMovementSample(lowMovementCount, env.gpsStationaryObservations);
+  } else {
+    movementStatus = "unknown";
+    savePoint = true;
+  }
+  if (savePoint) {
+    try {
+      await recordTripLocationPoint(trip, { latitude: input.latitude, longitude: input.longitude, accuracy: input.accuracy, timestamp: recordedAt }, { pointType, eventId: input.eventId, platform: input.platform, deviceId: input.deviceId });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000 && input.eventId) return { updated: 0, matched: 0, tripId: trip._id.toString(), pointType, duplicate: true };
+      throw error;
+    }
+    await TripTrackingSummary.updateOne({ tripId: trip._id, trackingStatus: "active" }, { $set: { latestLocation: { latitude: input.latitude, longitude: input.longitude, accuracy: input.accuracy, recordedAt }, heartbeatAt: now, movementStatus, lowMovementCount: 0, ...(input.eventId ? { lastEventId: input.eventId } : {}) } });
+  }
+  const location = { latitude: input.latitude, longitude: input.longitude, accuracy: input.accuracy, timestamp: recordedAt };
   const updateResult = await RosterAssignment.updateMany(
     { _id: { $in: assignments.map((assignment) => assignment._id) }, driverId: actor.id, status: "ASSIGNED" },
-    { $set: { liveDriverLocation: location, liveTrackingStage: input.tripType } },
+    { $set: { liveDriverLocation: location, liveTrackingStage: input.tripType, liveMovementStatus: movementStatus } },
   );
   if (updateResult.matchedCount === 0) {
     throw new ApiError(404, "No active assignments were found for this driver trip.", "TRIP_ASSIGNMENTS_NOT_FOUND");
   }
-  return { updated: updateResult.modifiedCount, matched: updateResult.matchedCount, tripId: trip._id.toString(), pointType };
+  publishLiveTrackingEvent({ tripId: trip._id.toString(), driverId: String(trip.driverId), vehicleId: String(trip.cabId), latitude: input.latitude!, longitude: input.longitude!, accuracy: input.accuracy, recordedAt, receivedAt: now, movementStatus });
+  return { updated: updateResult.modifiedCount, matched: updateResult.matchedCount, tripId: trip._id.toString(), pointType, movementStatus, saved: savePoint };
 };
 
 export const employeeCalledInformed = async (input: EmployeeInformedInput, actor: AuthUser, ip?: string) => {

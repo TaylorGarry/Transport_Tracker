@@ -57,3 +57,7 @@ GET    /api/permissions
 ```
 
 Send authenticated requests with `Authorization: Bearer <token>`.
+
+## Trip route matching
+
+Completed trip history is map matched through the local Valhalla `trace_attributes` API. Configure `VALHALLA_BASE_URL` (the combined container default is `http://127.0.0.1:8002`). Failed or partial matching keeps raw GPS points for retry and for the seven-day TTL fallback. The route history UI continues to consume the same GeoJSON `LineString`/`MultiLineString` shape. See [VALHALLA_DEPLOYMENT.md](./VALHALLA_DEPLOYMENT.md) for the combined Docker service and deployment steps.

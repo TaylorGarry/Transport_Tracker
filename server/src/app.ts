@@ -16,6 +16,7 @@ import { shiftRoutes } from "./routes/shiftRoutes";
 import { transportRoutes } from "./routes/transportRoutes";
 import { userRoutes } from "./routes/userRoutes";
 import { deviceRoutes } from "./routes/deviceRoutes";
+import { checkValhallaHealth } from "./services/tripRouteFinalizationService";
 
 export const app = express();
 
@@ -29,6 +30,11 @@ app.use(express.json({ limit: "1mb" }));
 
 app.get("/health", (_req, res) => {
   res.json({ success: true, message: "Server is healthy." });
+});
+
+app.get("/health/valhalla", async (_req, res) => {
+  const available = await checkValhallaHealth();
+  res.status(available ? 200 : 503).json({ success: available, service: "valhalla" });
 });
 
 app.use("/api/auth", authRoutes);
