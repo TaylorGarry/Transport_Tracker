@@ -61,6 +61,7 @@ export interface ManagerTripLocationRecord {
 export interface ManagerTripLocationDetail {
   trip: ManagerTripLocationRecord;
   points: TripLocationPointDto[];
+  tracking?: { trackingStatus: string; routeStatus?: string; routeSource?: string; unmatchedPointCount?: number; movementStatus: string; latestLocation?: { latitude: number; longitude: number; accuracy?: number; recordedAt: string }; heartbeatAt?: string; finalPath?: { type: "LineString"; coordinates: [number, number][] } | { type: "MultiLineString"; coordinates: [number, number][][] }; finalizedAt?: string; expiresAt?: string };
 }
 
 export interface TransportRequestQuery {
@@ -86,7 +87,7 @@ export const transportApi = {
       body: JSON.stringify(payload),
     });
   },
-  updateLiveLocation(payload: TripGroupPayload & { latitude: number; longitude: number; accuracy?: number }) {
+  updateLiveLocation(payload: TripGroupPayload & { latitude: number; longitude: number; accuracy?: number; recordedAt?: string; eventId?: string; platform?: "web" | "android" | "ios" }) {
     return apiClient<{ updated: number }>("/transport/driver/location", { method: "POST", body: JSON.stringify(payload) });
   },
   employeeLiveLocations(rosterDate: string) {

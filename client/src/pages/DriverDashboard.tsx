@@ -22,6 +22,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BrowserQRCodeReader, type IScannerControls } from "@zxing/browser";
 import { ApiClientError } from "../api/client";
 import { useAuth } from "../features/auth/AuthProvider";
+
+const configuredGpsInterval = Number(import.meta.env.VITE_GPS_COLLECTION_INTERVAL_MS ?? 5000);
+const GPS_COLLECTION_INTERVAL_MS = Number.isFinite(configuredGpsInterval) && configuredGpsInterval > 0 ? configuredGpsInterval : 5000;
 import { rostersApi } from "../features/rosters/rostersApi";
 import {
   transportApi,
@@ -220,14 +223,26 @@ export const DriverDashboard = () => {
       let latest: GeolocationPosition | null = null;
       let sending = false;
       let lastSentAt = 0;
+      const queueKey = `transport-gps:${group.rosterDate}:${group.shiftId}:${group.cabId}:${group.routeId}:${activeType}`;
+      const readPending = () => {
+        try { return JSON.parse(localStorage.getItem(queueKey) ?? "[]") as Array<{ latitude: number; longitude: number; accuracy?: number; recordedAt: string; eventId: string; platform: "web" }>; }
+        catch { return []; }
+      };
+      const savePending = (items: Array<{ latitude: number; longitude: number; accuracy?: number; recordedAt: string; eventId: string; platform: "web" }>) => localStorage.setItem(queueKey, JSON.stringify(items.slice(-1500)));
       const sendLocation = (position: GeolocationPosition) => {
-        if (sending || (lastSentAt && Date.now() - lastSentAt < 5000)) return;
+        if (sending || (lastSentAt && Date.now() - lastSentAt < GPS_COLLECTION_INTERVAL_MS)) return;
         sending = true;
         lastSentAt = Date.now();
         const { latitude, longitude, accuracy } = position.coords;
-        void transportApi.updateLiveLocation({ ...tripPayload(group, activeType), latitude, longitude, accuracy })
+        const pending = readPending();
+        pending.push({ latitude, longitude, accuracy, recordedAt: new Date(position.timestamp).toISOString(), eventId: crypto.randomUUID(), platform: "web" as const });
+        const point = pending.shift()!;
+        void transportApi.updateLiveLocation({ ...tripPayload(group, activeType), ...point })
+          .then(() => savePending(pending))
           .catch((error: unknown) => {
-            if (error instanceof ApiClientError && error.code === "TRIP_NOT_IN_PROGRESS") return;
+            if (error instanceof ApiClientError && error.code === "TRIP_NOT_IN_PROGRESS") { localStorage.removeItem(queueKey); return; }
+            pending.unshift(point);
+            savePending(pending);
             setPageError(actionError(error, "The server could not save the live location."));
           })
           .finally(() => { sending = false; });
@@ -240,7 +255,7 @@ export const DriverDashboard = () => {
       watches.push(watch);
       const timer = window.setInterval(() => {
         if (latest) sendLocation(latest);
-      }, 5000);
+      }, GPS_COLLECTION_INTERVAL_MS);
       timers.push(timer);
     });
     return () => { watches.forEach((watch) => navigator.geolocation.clearWatch(watch)); timers.forEach(window.clearInterval); };

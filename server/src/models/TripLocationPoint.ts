@@ -22,6 +22,9 @@ export interface TripLocationPointAttrs {
   accuracy?: number;
   recordedAt: Date;
   expiresAt: Date;
+  eventId?: string;
+  platform?: "web" | "android" | "ios";
+  deviceId?: string;
 }
 
 const tripLocationPointSchema = new Schema<TripLocationPointAttrs>(
@@ -44,6 +47,9 @@ const tripLocationPointSchema = new Schema<TripLocationPointAttrs>(
     accuracy: { type: Number, min: 0 },
     recordedAt: { type: Date, required: true, index: true },
     expiresAt: { type: Date, required: true },
+    eventId: { type: String, trim: true },
+    platform: { type: String, enum: ["web", "android", "ios"] },
+    deviceId: { type: String, trim: true, maxlength: 128 },
   },
   { versionKey: false },
 );
@@ -51,5 +57,6 @@ const tripLocationPointSchema = new Schema<TripLocationPointAttrs>(
 tripLocationPointSchema.index({ tripId: 1, recordedAt: 1 });
 tripLocationPointSchema.index({ rosterDate: 1, expiresAt: 1, tripId: 1 });
 tripLocationPointSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+tripLocationPointSchema.index({ tripId: 1, eventId: 1 }, { unique: true, partialFilterExpression: { eventId: { $type: "string" } } });
 
 export const TripLocationPoint = mongoose.model<TripLocationPointAttrs>("TripLocationPoint", tripLocationPointSchema);

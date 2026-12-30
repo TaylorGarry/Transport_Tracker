@@ -44,5 +44,7 @@ const processExpiredQrStages = async () => {
 
 export const startTransportQrExpiryService = (): NodeJS.Timeout => {
   void processExpiredQrStages();
-  return setInterval(() => void processExpiredQrStages(), CHECK_INTERVAL_MS);
+  const timer = setInterval(() => void processExpiredQrStages(), CHECK_INTERVAL_MS);
+  timer.unref();
+  return timer;
 };

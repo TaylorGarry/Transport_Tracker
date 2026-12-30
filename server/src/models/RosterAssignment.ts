@@ -65,6 +65,7 @@ export interface RosterAssignmentAttrs {
   endDropLocation?: LocationCapture;
   liveDriverLocation?: LocationCapture;
   liveTrackingStage?: "PICKUP" | "DROP";
+  liveMovementStatus?: "moving" | "stationary" | "unknown";
   transportInstructions?: string;
   status: RosterAssignmentStatus;
   createdAt?: Date;
@@ -345,6 +346,7 @@ const rosterAssignmentSchema = new Schema<RosterAssignmentAttrs, RosterAssignmen
       timestamp: Date,
     },
     liveTrackingStage: { type: String, enum: ["PICKUP", "DROP"] },
+    liveMovementStatus: { type: String, enum: ["moving", "stationary", "unknown"] },
     transportInstructions: {
       type: String,
       trim: true,

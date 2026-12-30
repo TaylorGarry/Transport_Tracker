@@ -8,6 +8,7 @@ import * as transportQrService from "../services/transportQrService";
 import * as transportTimelineService from "../services/transportTimelineService";
 import * as rosterService from "../services/rosterService";
 import * as tripLocationService from "../services/tripLocationService";
+import { subscribeLiveTrackingEvents } from "../services/trackingLiveEvents";
 import { asyncHandler } from "../utils/asyncHandler";
 
 const getIdParam = (req: Request): string => req.params.id as string;
@@ -35,6 +36,28 @@ export const endTrip = asyncHandler(async (req: Request, res: Response) => {
 export const updateLiveDriverLocation = asyncHandler(async (req: Request, res: Response) => {
   const result = await transportService.updateLiveDriverLocation(req.body, req.user!);
   res.json({ success: true, data: result });
+});
+
+export const streamLiveTracking = asyncHandler(async (_req: Request, res: Response) => {
+  res.status(200).set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
+  res.flushHeaders();
+  res.write(`event: ready\ndata: ${JSON.stringify({ connectedAt: new Date().toISOString() })}\n\n`);
+  let heartbeat: NodeJS.Timeout | undefined;
+  let unsubscribe: () => void = () => {};
+  const closeStream = () => {
+    unsubscribe();
+    if (heartbeat) clearInterval(heartbeat);
+  };
+  const write = (event: string, data: unknown) => {
+    if (!res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)) {
+      closeStream();
+      res.end();
+    }
+  };
+  unsubscribe = subscribeLiveTrackingEvents((event) => write("location", event));
+  heartbeat = setInterval(() => write("heartbeat", Date.now()), 25_000);
+  heartbeat.unref();
+  res.on("close", closeStream);
 });
 
 export const getEmployeeLiveDriverLocations = asyncHandler(async (req: Request, res: Response) => {

@@ -3,6 +3,7 @@ import { env } from "./env";
 import { RosterAssignment } from "../models/RosterAssignment";
 import { TransportQrToken } from "../models/TransportQrToken";
 import { TripLocationPoint } from "../models/TripLocationPoint";
+import { TripTrackingSummary } from "../models/TripTrackingSummary";
 import { RegisteredDevice } from "../models/RegisteredDevice";
 import { DeviceRegistrationHistory } from "../models/DeviceRegistrationHistory";
 import { DeviceAuthChallenge } from "../models/DeviceAuthChallenge";
@@ -19,6 +20,7 @@ export const connectDatabase = async (): Promise<void> => {
   await RosterAssignment.syncIndexes();
   await TransportQrToken.syncIndexes();
   await TripLocationPoint.syncIndexes();
+  await TripTrackingSummary.syncIndexes();
   await RegisteredDevice.syncIndexes();
   await DeviceRegistrationHistory.syncIndexes();
   await DeviceAuthChallenge.syncIndexes();

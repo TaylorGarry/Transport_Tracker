@@ -1,10 +1,12 @@
 import mongoose from "mongoose";
 import { TripLocationPoint, type TripLocationPointAttrs, type TripLocationPointType } from "../models/TripLocationPoint";
 import { TripRecord, type TripRecordAttrs } from "../models/TripRecord";
+import { TripTrackingSummary } from "../models/TripTrackingSummary";
 import type { LocationCapture } from "../models/RosterAssignment";
 import { ApiError } from "../utils/apiError";
+import { env } from "../config/env";
 
-const LOCATION_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+const LOCATION_RETENTION_MS = env.gpsRawRetentionSeconds * 1000;
 
 type TripRecordDocument = Pick<TripRecordAttrs, "rosterId" | "rosterDate" | "driverId" | "cabId" | "routeId" | "shiftId" | "tripType" | "endTimestamp"> & { _id: mongoose.Types.ObjectId };
 
@@ -17,6 +19,9 @@ export const recordTripLocationPoint = async (
     employeeId?: mongoose.Types.ObjectId;
     employeeName?: string;
     stage?: TripLocationPointAttrs["stage"];
+    eventId?: string;
+    platform?: "web" | "android" | "ios";
+    deviceId?: string;
   },
 ) => {
   if (typeof location.latitude !== "number" || typeof location.longitude !== "number") return null;
@@ -40,6 +45,9 @@ export const recordTripLocationPoint = async (
     accuracy: location.accuracy,
     recordedAt,
     expiresAt: new Date((trip.endTimestamp ?? recordedAt).getTime() + LOCATION_RETENTION_MS),
+    eventId: options.eventId,
+    platform: options.platform,
+    deviceId: options.deviceId,
   });
 };
 
@@ -81,9 +89,14 @@ export const listManagerTripsWithLocations = async (rosterDate?: Date) => {
     end.setUTCDate(end.getUTCDate() + 1);
     filter.rosterDate = { $gte: start, $lt: end };
   }
-  const tripIds = (await TripLocationPoint.distinct("tripId", filter)) as mongoose.Types.ObjectId[];
+  const pointTripIds = (await TripLocationPoint.distinct("tripId", filter)) as mongoose.Types.ObjectId[];
+  const summaryFilter: Record<string, unknown> = { $or: [{ trackingStatus: "active" }, { expiresAt: { $gt: now } }] };
+  const tripIdsFromSummaries = await TripTrackingSummary.distinct("tripId", summaryFilter) as mongoose.Types.ObjectId[];
+  const tripIds = [...new Map([...pointTripIds, ...tripIdsFromSummaries].map((id) => [String(id), id])).values()];
   if (tripIds.length === 0) return [];
-  return TripRecord.find({ _id: { $in: tripIds } })
+  const tripFilter: Record<string, unknown> = { _id: { $in: tripIds } };
+  if (filter.rosterDate) tripFilter.rosterDate = filter.rosterDate;
+  return TripRecord.find(tripFilter)
     .populate("driverId", "name phone")
     .populate("cabId", "cabNumber")
     .populate("routeId", "routeCode routeName")
@@ -94,15 +107,21 @@ export const listManagerTripsWithLocations = async (rosterDate?: Date) => {
 
 export const getManagerTripWithLocations = async (tripId: string) => {
   const id = validTripId(tripId);
-  const [trip, points] = await Promise.all([
+  const [trip, summary] = await Promise.all([
     TripRecord.findById(id)
       .populate("driverId", "name phone")
       .populate("cabId", "cabNumber")
       .populate("routeId", "routeCode routeName")
       .populate("shiftId", "shiftName")
       .lean(),
-    listTripLocationPoints(tripId),
+    TripTrackingSummary.findOne({ tripId: id, $or: [{ trackingStatus: "active" }, { expiresAt: { $gt: new Date() } }] }).lean(),
   ]);
-  if (!trip || points.length === 0) throw new ApiError(404, "Trip location history was not found or has expired.", "TRIP_LOCATION_HISTORY_NOT_FOUND");
-  return { trip, points: points.map(serializePoint) };
+  const points = summary?.trackingStatus === "completed" ? [] : await listTripLocationPoints(tripId);
+  if (!trip || (points.length === 0 && !summary)) throw new ApiError(404, "Trip location history was not found or has expired.", "TRIP_LOCATION_HISTORY_NOT_FOUND");
+  const visiblePoints = points.filter((point) => point.pointType === "QR_SCAN").map(serializePoint);
+  const routePoints = summary?.finalPath ? [] : points.filter((point) => point.pointType !== "QR_SCAN").map(serializePoint);
+  const qrMarkers = summary?.qrMarkers.map((marker, index) => ({ id: `summary-qr-${index}`, latitude: marker.latitude, longitude: marker.longitude, accuracy: marker.accuracy, recordedAt: marker.recordedAt, pointType: "QR_SCAN" as const, stage: marker.stage, employeeName: marker.employeeName })) ?? [];
+  const latestPoint = summary?.trackingStatus === "active" && summary.latestLocation ? [{ id: "latest-live", latitude: summary.latestLocation.latitude, longitude: summary.latestLocation.longitude, accuracy: summary.latestLocation.accuracy, recordedAt: summary.latestLocation.recordedAt, pointType: "LOCATION" as const }] : [];
+  const merged = [...routePoints, ...visiblePoints, ...qrMarkers, ...latestPoint].sort((a, b) => new Date(a.recordedAt).getTime() - new Date(b.recordedAt).getTime());
+  return { trip, points: merged, tracking: summary ? { trackingStatus: summary.trackingStatus, routeStatus: summary.routeStatus, routeSource: summary.routeSource, unmatchedPointCount: summary.unmatchedPointCount, movementStatus: summary.movementStatus, latestLocation: summary.latestLocation, heartbeatAt: summary.heartbeatAt, finalPath: summary.finalPath, finalizedAt: summary.finalizedAt, expiresAt: summary.expiresAt } : undefined };
 };

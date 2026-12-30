@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { GeoJSONSource, Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
+import type * as GeoJSON from "geojson";
 
 export interface TripTracePoint {
   id: string;
@@ -11,109 +13,128 @@ export interface TripTracePoint {
   employeeName?: string;
 }
 
-const HEIGHT = 430;
-const TILE_SIZE = 256;
-const clampLatitude = (latitude: number) => Math.max(-85.05112878, Math.min(85.05112878, latitude));
-const mercator = (latitude: number, longitude: number, zoom: number) => {
-  const scale = TILE_SIZE * 2 ** zoom;
-  const lat = (clampLatitude(latitude) * Math.PI) / 180;
-  return {
-    x: ((longitude + 180) / 360) * scale,
-    y: ((1 - Math.asinh(Math.tan(lat)) / Math.PI) / 2) * scale,
-  };
-};
+type MarkerProperties = { kind: "qr" | "start" | "end" | "current" | "location"; title: string };
 
-export const TripTraceMap = ({ points }: { points: TripTracePoint[] }) => {
+const validCoordinate = (value: unknown): value is [number, number] =>
+  Array.isArray(value) && value.length >= 2 && Number.isFinite(value[0]) && Number.isFinite(value[1]) &&
+  value[0] >= -180 && value[0] <= 180 && value[1] >= -90 && value[1] <= 90;
+
+export const validTripRouteSegments = (segments: unknown): segments is [number, number][][] =>
+  Array.isArray(segments) && segments.length > 0 && segments.every((segment) =>
+    Array.isArray(segment) && segment.length >= 2 && segment.every(validCoordinate));
+
+export const TripTraceMap = ({ points, journeyPath, isActive = false, isLive = false }: { points: TripTracePoint[]; journeyPath?: { type: "LineString"; coordinates: [number, number][] } | { type: "MultiLineString"; coordinates: [number, number][][] }; isActive?: boolean; isLive?: boolean }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(960);
-  const [zoomOffset, setZoomOffset] = useState(0);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const dragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const fittedRef = useRef(false);
+  const [mapReady, setMapReady] = useState(false);
+  const latestVehiclePointIndex = points.reduce((latest, point, index) => point.pointType === "QR_SCAN" ? latest : index, -1);
 
-  useEffect(() => {
-    const element = containerRef.current;
-    if (!element) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(320, Math.floor(entry.contentRect.width))));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  const map = useMemo(() => {
-    if (!points.length) return null;
-    const projectedAtZero = points.map((point) => mercator(point.latitude, point.longitude, 0));
-    const minX = Math.min(...projectedAtZero.map((point) => point.x));
-    const maxX = Math.max(...projectedAtZero.map((point) => point.x));
-    const minY = Math.min(...projectedAtZero.map((point) => point.y));
-    const maxY = Math.max(...projectedAtZero.map((point) => point.y));
-    const spanX = Math.max(maxX - minX, 0.0001);
-    const spanY = Math.max(maxY - minY, 0.0001);
-    const fitScale = Math.min((width - 96) / spanX, (HEIGHT - 96) / spanY);
-    const fitZoom = Math.floor(Math.log2(Math.max(1, fitScale)));
-    const zoom = Math.max(4, Math.min(18, fitZoom + zoomOffset));
-    const projected = points.map((point) => mercator(point.latitude, point.longitude, zoom));
-    const centerX = (Math.min(...projected.map((point) => point.x)) + Math.max(...projected.map((point) => point.x))) / 2;
-    const centerY = (Math.min(...projected.map((point) => point.y)) + Math.max(...projected.map((point) => point.y))) / 2;
-    const leftWorld = centerX - width / 2;
-    const topWorld = centerY - HEIGHT / 2;
-    const placed = points.map((point, index) => ({
-      ...point,
-      x: projected[index].x - leftWorld,
-      y: projected[index].y - topWorld,
-    }));
-    // Load a buffer around the visible area so panning does not reveal empty space immediately.
-    const firstTileX = Math.floor((leftWorld - width) / TILE_SIZE);
-    const lastTileX = Math.floor((leftWorld + width * 2) / TILE_SIZE);
-    const firstTileY = Math.floor((topWorld - HEIGHT) / TILE_SIZE);
-    const lastTileY = Math.floor((topWorld + HEIGHT * 2) / TILE_SIZE);
-    const tileCount = 2 ** zoom;
-    const tiles = [];
-    for (let tileY = firstTileY; tileY <= lastTileY; tileY += 1) {
-      if (tileY < 0 || tileY >= tileCount) continue;
-      for (let tileX = firstTileX; tileX <= lastTileX; tileX += 1) {
-        const wrappedX = ((tileX % tileCount) + tileCount) % tileCount;
-        tiles.push({ key: `${zoom}/${wrappedX}/${tileY}`, x: tileX * TILE_SIZE - leftWorld, y: tileY * TILE_SIZE - topWorld, src: `https://tile.openstreetmap.org/${zoom}/${wrappedX}/${tileY}.png` });
+  const mapData = useMemo(() => {
+    const suppliedSegments = journeyPath
+      ? journeyPath.type === "MultiLineString" ? journeyPath.coordinates : [journeyPath.coordinates]
+      : undefined;
+    const validJourneySegments = suppliedSegments && validTripRouteSegments(suppliedSegments) ? suppliedSegments : undefined;
+    const routeSegments = validJourneySegments
+      ? validJourneySegments
+      : isActive ? [points.filter((point) => point.pointType !== "QR_SCAN" && validCoordinate([point.longitude, point.latitude])).map((point) => [point.longitude, point.latitude] as [number, number])] : [];
+    const path = routeSegments.flat();
+    const routeGeometry: GeoJSON.LineString | GeoJSON.MultiLineString = journeyPath?.type === "MultiLineString"
+      ? { type: "MultiLineString", coordinates: routeSegments }
+      : { type: "LineString", coordinates: routeSegments[0] ?? [] };
+    const route: GeoJSON.FeatureCollection<GeoJSON.LineString | GeoJSON.MultiLineString> = {
+      type: "FeatureCollection",
+      features: path.length > 1 ? [{ type: "Feature", properties: {}, geometry: routeGeometry }] : [],
+    };
+    const features: Array<GeoJSON.Feature<GeoJSON.Point, MarkerProperties>> = points.filter((point) => validCoordinate([point.longitude, point.latitude])).map((point, index) => {
+      const kind = point.pointType === "QR_SCAN" ? "qr" : point.pointType === "TRIP_START" ? "start" : isLive && index === latestVehiclePointIndex ? "current" : "location";
+      return {
+        type: "Feature",
+        properties: {
+          kind,
+          title: kind === "qr" ? `QR scan${point.employeeName ? `: ${point.employeeName}` : ""}${point.stage ? ` (${point.stage.replaceAll("_", " ")})` : ""}` : kind === "start" ? "Trip start" : kind === "current" ? "Latest driver location" : "Driver location",
+        },
+        geometry: { type: "Point", coordinates: [point.longitude, point.latitude] },
+      };
+    });
+    if (validJourneySegments && path.length) {
+      features.push({ type: "Feature", properties: { kind: "start", title: "Trip start" }, geometry: { type: "Point", coordinates: path[0] } });
+      features.push({ type: "Feature", properties: { kind: "end", title: "Trip end" }, geometry: { type: "Point", coordinates: path[path.length - 1] } });
+    } else if (!isActive) {
+      const rawPoints = points.filter((point) => point.pointType !== "QR_SCAN");
+      if (rawPoints.length) {
+        const first = rawPoints[0];
+        const last = rawPoints[rawPoints.length - 1];
+        features.push({ type: "Feature", properties: { kind: "start", title: "Trip start (unmatched)" }, geometry: { type: "Point", coordinates: [first.longitude, first.latitude] } });
+        features.push({ type: "Feature", properties: { kind: "end", title: "Trip end (unmatched)" }, geometry: { type: "Point", coordinates: [last.longitude, last.latitude] } });
       }
     }
-    return { zoom, placed, tiles };
-  }, [points, width, zoomOffset]);
+    return { route, markers: { type: "FeatureCollection", features } as GeoJSON.FeatureCollection<GeoJSON.Point, MarkerProperties>, path };
+  }, [journeyPath, latestVehiclePointIndex, points, isActive, isLive]);
 
-  return <div className="relative overflow-hidden bg-slate-100" ref={containerRef}>
-    <div className="relative h-[430px] w-full cursor-grab touch-none select-none active:cursor-grabbing" aria-label="Trip route map with location trail and QR scan markers"
-      onPointerDown={(event) => {
-        if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
-        dragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
-        event.currentTarget.setPointerCapture(event.pointerId);
-      }}
-      onPointerMove={(event) => {
-        const drag = dragRef.current;
-        if (!drag || drag.pointerId !== event.pointerId) return;
-        const dx = event.clientX - drag.x;
-        const dy = event.clientY - drag.y;
-        dragRef.current = { ...drag, x: event.clientX, y: event.clientY };
-        setPan((position) => ({ x: position.x + dx, y: position.y + dy }));
-      }}
-      onPointerUp={(event) => { if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null; }}
-      onPointerCancel={() => { dragRef.current = null; }}>
-      <div className="absolute inset-0" style={{ transform: `translate(${pan.x}px, ${pan.y}px)` }}>
-      {map?.tiles.map((tile) => <img key={tile.key} src={tile.src} alt="" className="pointer-events-none absolute h-64 w-64 max-w-none" style={{ left: tile.x, top: tile.y }} draggable={false} />)}
-      {map && <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${width} ${HEIGHT}`} aria-hidden="true">
-        {map.placed.length > 1 && <polyline points={map.placed.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke="#16a34a" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" opacity="0.88" />}
-        {map.placed.map((point, index) => {
-          const isQr = point.pointType === "QR_SCAN";
-          const isStart = point.pointType === "TRIP_START";
-          const isCurrent = index === map.placed.length - 1 && !isQr;
-          return <g key={point.id} transform={`translate(${point.x} ${point.y})`}>
-            <title>{isQr ? `QR scan${point.employeeName ? `: ${point.employeeName}` : ""}${point.stage ? ` (${point.stage.replaceAll("_", " ")})` : ""}` : isStart ? "Trip start" : isCurrent ? "Latest driver location" : "Driver location"} · {new Date(point.recordedAt).toLocaleTimeString()}</title>
-            {isQr ? <><circle r="15" fill="#dc2626" stroke="white" strokeWidth="4" /><circle r="4" fill="white" /></> : isStart ? <><circle r="12" fill="#16a34a" stroke="white" strokeWidth="4" /><circle r="3" fill="white" /></> : isCurrent ? <><circle r="15" fill="#2563eb" opacity="0.22" /><circle r="9" fill="#2563eb" stroke="white" strokeWidth="3" /></> : <circle r="4" fill="#15803d" stroke="white" strokeWidth="1.5" />}
-          </g>;
-        })}
-      </svg>}
-      </div>
-      <div className="absolute right-3 top-3 flex flex-col overflow-hidden rounded-lg border border-slate-300 bg-white shadow">
-        <button type="button" aria-label="Zoom in" className="h-9 w-9 text-lg font-bold text-slate-700 hover:bg-slate-50" onClick={() => setZoomOffset((value) => Math.min(5, value + 1))}>+</button>
-        <button type="button" aria-label="Zoom out" className="h-9 w-9 border-t text-lg font-bold text-slate-700 hover:bg-slate-50" onClick={() => setZoomOffset((value) => Math.max(-5, value - 1))}>−</button>
-      </div>
-      <div className="absolute bottom-2 left-2 rounded bg-white/90 px-2 py-1 text-[10px] text-slate-700 shadow">© OpenStreetMap contributors</div>
-    </div>
-  </div>;
+  useEffect(() => {
+    if (!containerRef.current) return;
+    let cancelled = false;
+    let map: MapLibreMap | null = null;
+    void Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]).then(([maplibre]) => {
+      if (cancelled || !containerRef.current) return;
+      const tileUrl = import.meta.env.VITE_MAP_TILE_URL?.trim();
+      const attribution = import.meta.env.VITE_MAP_TILE_ATTRIBUTION?.trim() || "";
+      const style: StyleSpecification = {
+        version: 8,
+        sources: tileUrl ? { base: { type: "raster", tiles: [tileUrl], tileSize: 256, attribution } } : {},
+        layers: tileUrl ? [{ id: "base", type: "raster", source: "base" }] : [],
+      };
+      map = new maplibre.Map({ container: containerRef.current, style, center: [0, 0], zoom: 2, attributionControl: false });
+      map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
+      map.addControl(new maplibre.AttributionControl({ compact: true }), "bottom-left");
+      map.on("load", () => {
+        if (!map) return;
+        map.addSource("journey-route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        map.addLayer({ id: "journey-route-line", type: "line", source: "journey-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#16a34a", "line-width": 5, "line-opacity": 0.9 } });
+        map.addSource("journey-markers", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        map.addLayer({ id: "journey-marker-circles", type: "circle", source: "journey-markers", paint: {
+          "circle-color": ["match", ["get", "kind"], "qr", "#dc2626", "start", "#16a34a", "end", "#7c3aed", "current", "#2563eb", "#15803d"],
+          "circle-radius": ["match", ["get", "kind"], "qr", 8, "start", 7, "end", 7, "current", 9, 4],
+          "circle-stroke-color": "#ffffff", "circle-stroke-width": 2,
+        } });
+        map.on("click", "journey-marker-circles", (event) => {
+          const feature = event.features?.[0];
+          const coordinates = feature?.geometry.type === "Point" ? feature.geometry.coordinates.slice() as [number, number] : undefined;
+          if (!coordinates) return;
+          new maplibre.Popup({ closeButton: false, offset: 10 }).setLngLat(coordinates).setText(String(feature?.properties?.title ?? "Trip location")).addTo(map!);
+        });
+        map.on("mouseenter", "journey-marker-circles", () => { map?.getCanvas().style && (map.getCanvas().style.cursor = "pointer"); });
+        map.on("mouseleave", "journey-marker-circles", () => { if (map) map.getCanvas().style.cursor = ""; });
+        setMapReady(true);
+      });
+      mapRef.current = map;
+    }).catch(() => undefined);
+    return () => { cancelled = true; map?.remove(); mapRef.current = null; fittedRef.current = false; };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const update = () => {
+      const routeSource = map.getSource("journey-route") as GeoJSONSource | undefined;
+      const markerSource = map.getSource("journey-markers") as GeoJSONSource | undefined;
+      if (!routeSource || !markerSource) return;
+      routeSource.setData(mapData.route);
+      markerSource.setData(mapData.markers);
+      if (!fittedRef.current && mapData.path.length) {
+        const longitudes = mapData.path.map(([longitude]) => longitude);
+        const latitudes = mapData.path.map(([, latitude]) => latitude);
+        const bounds: [[number, number], [number, number]] = [[Math.min(...longitudes), Math.min(...latitudes)], [Math.max(...longitudes), Math.max(...latitudes)]];
+        map.fitBounds(bounds, { padding: 50, maxZoom: 16, duration: 0 });
+        fittedRef.current = true;
+      } else if (isLive && mapData.path.length) {
+        map.easeTo({ center: mapData.path[mapData.path.length - 1], duration: 350 });
+      }
+    };
+    if (map.isStyleLoaded()) update();
+    else map.once("load", update);
+  }, [mapData, isLive, mapReady]);
+
+  return <div className="relative h-[430px] w-full overflow-hidden rounded-sm bg-slate-100" ref={containerRef} aria-label="Trip route map with location trail and QR scan markers" />;
 };

@@ -4,3 +4,7 @@ node_modules/
 !.env.example
 dist/
 build/
+# Runtime graph files are tracked through Git LFS; retain them in the Git build
+# context. Keep the original PBF and known-truncated archive out of the repo.
+valhalla/custom_files/delhi-ncr.osm.pbf
+valhalla/custom_files/valhalla_tiles.tar

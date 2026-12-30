@@ -3,7 +3,7 @@ import type { ApiEnvelope, ApiErrorBody } from "../types/api";
 import { signApiRequest } from "../features/auth/deviceIdentity";
 
 // const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api";
-const API_URL = import.meta.env.VITE_API_URL ?? "https://transport-tracker-ekjal.ondigitalocean.app/api";
+export const API_URL = import.meta.env.VITE_API_URL ?? "https://transport-tracker-ekjal.ondigitalocean.app/api";
 
 export class ApiClientError extends Error {
   status: number;
@@ -86,4 +86,27 @@ export const apiClient = async <T>(
   // Handle direct API responses:
   // { items: [...], pagination: {...} }
   return body as T;
+};
+
+export const streamApi = async (path: string, onEvent: (name: string, data: unknown) => void, signal: AbortSignal) => {
+  const token = tokenStore.get();
+  if (!token) throw new Error("Authentication is required.");
+  const response = await fetch(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream" }, signal });
+  if (!response.ok || !response.body) throw new Error("Live tracking stream is unavailable.");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  while (!signal.aborted) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const messages = buffer.split("\n\n");
+    buffer = messages.pop() ?? "";
+    for (const message of messages) {
+      const event = message.match(/^event: (.+)$/m)?.[1] ?? "message";
+      const data = message.match(/^data: (.+)$/m)?.[1];
+      if (!data) continue;
+      try { onEvent(event, JSON.parse(data)); } catch { /* ignore malformed stream event */ }
+    }
+  }
 };
