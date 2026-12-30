@@ -4,6 +4,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      confirm_initial_deployment:
+        description: Type the confirmation option to authorize the first production deployment
+        required: true
+        type: choice
+        options:
+          - not-confirmed
+          - confirm-initial-production-deployment
+        default: not-confirmed
 
 permissions:
   contents: read
@@ -96,7 +105,7 @@ jobs:
       - name: Check out migration state helper
         uses: actions/checkout@v4
 
-      - name: Check required reviewer protection and prior successful migration
+      - name: Check prior successful initial deployment
         id: state
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -106,7 +115,15 @@ jobs:
   deploy:
     name: Deploy exact GHCR digest and verify health
     needs: [image, migration_state]
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (
+        needs.migration_state.outputs.initial_complete == 'true' ||
+        (
+          github.event_name == 'workflow_dispatch' &&
+          inputs.confirm_initial_deployment == 'confirm-initial-production-deployment'
+        )
+      )
     runs-on: ubuntu-latest
     environment:
       name: ${{ needs.migration_state.outputs.initial_complete == 'true' && 'production' || 'production-initial' }}

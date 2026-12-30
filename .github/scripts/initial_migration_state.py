@@ -12,6 +12,7 @@ import urllib.request
 
 API = "https://api.github.com"
 INITIAL_ENVIRONMENT = "production-initial"
+PRODUCTION_ENVIRONMENT = "production"
 
 
 def get_json(url: str, token: str) -> object:
@@ -37,15 +38,12 @@ def main() -> None:
     if not token or "/" not in repository:
         raise SystemExit("GitHub migration-state credentials are missing; deployment is blocked.")
     base = f"{API}/repos/{repository}"
-    environment = get_json(
-        f"{base}/environments/{urllib.parse.quote(INITIAL_ENVIRONMENT, safe='')}", token
-    )
-    protections = environment.get("protection_rules", []) if isinstance(environment, dict) else []
-    reviewer_rules = [rule for rule in protections if rule.get("type") == "required_reviewers"]
-    if not reviewer_rules or not any(rule.get("reviewers") for rule in reviewer_rules):
-        raise SystemExit(
-            "The production-initial environment has no required reviewer protection; deployment is blocked."
+    for environment_name in (INITIAL_ENVIRONMENT, PRODUCTION_ENVIRONMENT):
+        environment = get_json(
+            f"{base}/environments/{urllib.parse.quote(environment_name, safe='')}", token
         )
+        if not isinstance(environment, dict) or environment.get("name") != environment_name:
+            raise SystemExit(f"GitHub environment {environment_name} is unavailable; deployment is blocked.")
 
     query = urllib.parse.urlencode({"environment": INITIAL_ENVIRONMENT, "per_page": 100})
     deployments = get_json(f"{base}/deployments?{query}", token)

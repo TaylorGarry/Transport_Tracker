@@ -8,8 +8,8 @@ This is the setup checklist for the existing `transport-tracker` DigitalOcean ap
 
 - [ ] Merge this workflow and its helpers into `main` through the existing review flow.
 - [ ] In **Settings → Actions → General**, allow the workflow's `GITHUB_TOKEN` to read repository contents, read environments/deployment records, write packages, and create deployment records. The workflow declares these narrowly per job. Organization policy may need to permit these token grants.
-- [ ] In **Settings → Environments**, create `production-initial`; add at least one required reviewer and restrict it to `main` if branch restrictions are offered.
-- [ ] Create `production` and allow `main`. Keep it without required reviewers if automatic deployment after the one-time migration is intended.
+- [ ] In **Settings → Environments**, create `production-initial` and allow `main`. Required reviewers are not used by this workflow; any other configured protection may remain.
+- [ ] Create `production` and allow `main`. It is selected automatically after the first deployment succeeds.
 - [ ] Add Actions secrets `DIGITALOCEAN_ACCESS_TOKEN`, `DIGITALOCEAN_APP_ID`, and `GHCR_PULL_TOKEN` (details below).
 - [ ] In the GHCR package settings for `transport-tracker-valhalla`, grant this repository's Actions workflow package write access or link the package to the repository.
 - [ ] Confirm App Platform's GHCR credential has read access to this package.
@@ -54,9 +54,9 @@ The earlier 403 cannot be attributed exactly from the available local evidence. 
 
 ## C. Initial migration sequence
 
-1. Set the GitHub environments, Actions secrets, package access, and DigitalOcean permissions above. Do not remove the `production-initial` reviewer requirement.
-2. Merge the change into `main`. The workflow checks out Git LFS, tests/builds the backend, and publishes the image tagged with the commit SHA. It records the immutable digest as a job output.
-3. The migration-state job verifies that `production-initial` really has required-reviewer protection. It checks the latest GitHub deployment record for that environment. If there is no successful initial record, the deploy job targets `production-initial` and waits for a reviewer.
+1. Set the GitHub environments, Actions secrets, package access, and DigitalOcean permissions above.
+2. Merge the change into `main`. The workflow checks out Git LFS, tests/builds the backend, publishes the image tagged with the commit SHA, and records its immutable digest. If no successful `production-initial` deployment exists, the deploy job is skipped on this push.
+3. To authorize the first deploy, open **Actions → Transport Tracker production image → Run workflow**, select `main`, and choose `confirm-initial-production-deployment`. This explicit input routes the run through `production-initial`; no required-reviewer rule is needed.
 4. Before applying anything, the helper reads the existing app, verifies app name/region/component and no active rollout, constructs a minimal backend change, and calls the read-only DigitalOcean proposal endpoint. If validation succeeds, it updates the existing component to the exact digest and waits for rollout completion.
 5. Review the Actions result. It must show the App Platform rollout completed and both public endpoints returned successfully:
 
@@ -64,9 +64,9 @@ The earlier 403 cannot be attributed exactly from the available local evidence. 
    - `https://transport-tracker-ekjal.ondigitalocean.app/health/valhalla`
 
 6. Verify an actual application route request and relevant business paths, inspect App Platform logs, and retain the previous deployment for rollback. The pipeline's public health check does not itself test MongoDB or a business route.
-7. GitHub records success for the `production-initial` environment deployment. Future `main` pushes then use `production` and run automatically without a reviewer. There is no ordinary repository variable that can turn on or bypass the first approval.
+7. GitHub records success for the `production-initial` environment deployment. Future `main` pushes then use `production` and deploy automatically. A failed or absent initial deployment requires another manually confirmed dispatch.
 
-Production deployment is intentionally not performed as part of this local work. A future first rollout requires a human reviewer in GitHub and is outside this workspace's verification.
+Production deployment is intentionally not performed as part of this local work. The first rollout requires a manual workflow dispatch with the exact confirmation choice and is outside this workspace's verification.
 
 ## D. Normal release flow after initial success
 

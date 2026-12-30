@@ -2,11 +2,11 @@
 
 The workflow in `workflows/transport-tracker-production.yml` runs on pushes to `main`. It checks out and hydrates Git LFS, verifies the 19 real graph tiles and runtime indexes, runs the backend suite and build, then builds the `linux/amd64` Docker image with BuildKit caching. GHCR receives the full commit SHA tag; the deployment job receives the digest emitted by that exact build.
 
-## One-time approval, then automatic releases
+## One-time manual confirmation, then automatic releases
 
-The first deployment is routed through the GitHub environment `production-initial`. The `migration_state` job checks the environment API and fails closed unless it finds a required-reviewer protection rule. Configure at least one required reviewer on this environment before merging the workflow to `main`. The first deployment job pauses for that reviewer. GitHub records the environment deployment; only after its latest deployment status is successful do later `main` pushes use the `production` environment and deploy automatically. Configure `production` without required reviewers if automatic releases are desired.
+A push or merge to `main` builds and publishes the image, then checks migration history. If no successful `production-initial` deployment exists, the deployment job is skipped. To start the first deployment, open **Actions → Transport Tracker production image → Run workflow**, select branch `main`, and choose `confirm-initial-production-deployment` in the confirmation input. That run uses the `production-initial` environment. No required-reviewer rule is needed.
 
-There is no repository variable that can bypass the initial approval. If GitHub cannot read environment protection or deployment history, or the first attempt failed, deployment remains blocked or returns to the reviewed `production-initial` environment. Keep the initial environment and its reviewer protection in place for audit history.
+GitHub records the environment deployment; only after its latest status is successful do later `main` pushes deploy automatically using `production`. If the API check or history lookup fails, the workflow fails closed. If the first attempt fails, a later `main` push still skips deployment and another manually confirmed dispatch is required.
 
 ## GitHub configuration
 
@@ -14,8 +14,8 @@ In **Settings → Environments**, create:
 
 | Environment | Initial configuration |
 | --- | --- |
-| `production-initial` | Add at least one required reviewer. Restrict deployment branches to `main` if available. |
-| `production` | Allow `main`; leave reviewer protection empty for automatic post-migration releases. |
+| `production-initial` | Allow deployment from `main`. No required-reviewer rule is needed; any other configured protection may remain. |
+| `production` | Allow `main`; configure any desired protections for automatic post-migration releases. |
 
 In **Settings → Actions → General**, allow GitHub Actions to create and approve deployments as required by your organization policy. The workflow grants only the job permissions it uses: contents read, packages write for image publication, Actions/deployments read for state, and deployments write for the deploy job. The GitHub API state check also needs the workflow token to have read access to repository environments and deployments. Organization policy can restrict these token permissions; if so, grant the workflow the narrowest equivalent access.
 
@@ -40,8 +40,8 @@ No app spec or settings need to be manually uploaded. Review the live component 
 1. Confirm the repository contains the workflow, helper, `.gitattributes`, and all required graph files as Git LFS objects. The workflow's LFS hydration checks stop the build if they are absent or remain pointer text.
 2. Configure the two GitHub environments and the three secrets above. Ensure the GHCR package grants workflow write access and App Platform package-read access is valid.
 3. Confirm the DigitalOcean token can read and update this existing app and has access to its team. The prior 403 cannot be assigned a specific cause from local evidence; missing `app:read`/`app:update` or insufficient team/app access remain candidates.
-4. Merge the prepared changes to `main`. Image build and validation run automatically; no production update occurs until `production-initial` reviewer approval.
-5. Review the exact image SHA/digest in the run, then approve the protected environment. The helper performs the read-only spec proposal before sending the update.
+4. Merge the prepared changes to `main`. Image build and validation run automatically, but the first production deployment is skipped.
+5. Manually dispatch the workflow on `main` and select `confirm-initial-production-deployment`. Review the image SHA/digest and deployment details. The helper performs the read-only spec proposal before sending the update.
 6. Confirm deployment completion and both public health checks. Exercise a real route request and application paths in production, then keep the previous App Platform deployment available for rollback. Do not roll back by changing database data.
 7. After the first deployment is recorded successful, subsequent `main` pushes deploy automatically through `production`. No workflow variable change is needed.
 
@@ -53,4 +53,4 @@ No app spec or settings need to be manually uploaded. Review the live component 
 - The previous DigitalOcean 403 cannot be diagnosed exactly without its API response/request ID or read access to the account. Do not repeatedly retry it. If the first protected run receives 403, inspect the safe error ID/message/request ID in the Actions log and check token scopes and team/app edit access in DigitalOcean.
 - Concurrent local testing of the existing published image at 1 GiB/one CPU completed 600 warmed direct route requests at concurrency 8 with 0 errors (156.0 ms average, 294.4 ms p95), plus 41 backend Valhalla health probes (180.4 ms average, 315.5 ms p95). Sampled peak memory was 242.1 MiB and sampled maximum CPU was 103.59%; CPU sampling had only seven observations. This is a synthetic test, not a production reliability guarantee. See `../server/VALHALLA_DEPLOYMENT.md` for the method and limits.
 
-Production deployment remains unperformed from this workspace. Keep the initial approval gate in place until the GitHub-hosted workflow and first migration have been reviewed.
+Production deployment remains unperformed from this workspace. Keep the explicit dispatch confirmation gate in place until the GitHub-hosted workflow and first migration have been reviewed.
