@@ -126,8 +126,7 @@ def main() -> None:
     set_general_env(service, "VALHALLA_BASE_URL", "http://127.0.0.1:8002")
     service["health_check"] = {
         "http_path": "/health/valhalla",
-        "port": 5000,
-        "initial_delay_seconds": 180,
+        "initial_delay_seconds": 30,
         "period_seconds": 10,
         "timeout_seconds": 5,
         "success_threshold": 1,
