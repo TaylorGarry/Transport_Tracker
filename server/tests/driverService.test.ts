@@ -53,10 +53,13 @@ const restoreCab = (key: keyof typeof Cab, value: unknown) => {
   (Cab as any)[key] = value;
 };
 
-test("listDrivers returns paginated drivers", async () => {
+test("listDrivers returns paginated drivers", { concurrency: false }, async () => {
   const originalFind = User.find;
   const originalCountDocuments = User.countDocuments;
-  const doc = createDriverDoc();
+  const originalCabFind = Cab.find;
+  const originalCabFindById = Cab.findById;
+
+  const doc = createDriverDoc({ cabId: undefined });
 
   restore("find", () => ({
     sort() {
@@ -67,20 +70,43 @@ test("listDrivers returns paginated drivers", async () => {
     },
     limit: async () => [doc],
   }));
+
   restore("countDocuments", async () => 1);
 
+  restoreCab("find", () => ({
+    select() {
+      return this;
+    },
+    lean: async () => [],
+  }));
+
+  restoreCab("findById", () => ({
+    select() {
+      return this;
+    },
+    lean: async () => null,
+  }));
+
   try {
-    const result = await listDrivers({ search: "driver", status: "active", page: 1, limit: 10 });
+    const result = await listDrivers({
+      search: "driver",
+      status: "active",
+      page: 1,
+      limit: 10,
+    });
+
     assert.equal(result.items.length, 1);
     assert.equal(result.items[0].name, "Driver One");
     assert.equal(result.pagination.total, 1);
   } finally {
     restore("find", originalFind);
     restore("countDocuments", originalCountDocuments);
+    restoreCab("find", originalCabFind);
+    restoreCab("findById", originalCabFindById);
   }
 });
 
-test("createDriver hashes password and sets driver role", async () => {
+test("createDriver hashes password and sets driver role", { concurrency: false }, async () => {
   const originalCreate = User.create;
   const originalFindOne = Cab.findOne;
   restoreCab("findOne", async () => ({
@@ -114,7 +140,7 @@ test("createDriver hashes password and sets driver role", async () => {
   }
 });
 
-test("getDriverById rejects non-driver users", async () => {
+test("getDriverById rejects non-driver users", { concurrency: false }, async () => {
   const originalFindById = User.findById;
   restore("findById", () => ({
     select: async () =>
@@ -133,7 +159,7 @@ test("getDriverById rejects non-driver users", async () => {
   }
 });
 
-test("updateDriverStatus toggles active state", async () => {
+test("updateDriverStatus toggles active state", { concurrency: false }, async () => {
   const originalFindById = User.findById;
   const doc = createDriverDoc({ isActive: false });
   restore("findById", () => ({
@@ -148,7 +174,7 @@ test("updateDriverStatus toggles active state", async () => {
   }
 });
 
-test("updateDriver keeps driver role intact", async () => {
+test("updateDriver keeps driver role intact", { concurrency: false }, async () => {
   const originalFindById = User.findById;
   const doc = createDriverDoc();
   restore("findById", () => ({
@@ -169,7 +195,7 @@ test("updateDriver keeps driver role intact", async () => {
   }
 });
 
-test("deleteDriver removes the record", async () => {
+test("deleteDriver removes the record", { concurrency: false }, async () => {
   const originalFindById = User.findById;
   let deleted = false;
   restore("findById", () => ({

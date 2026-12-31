@@ -9,7 +9,7 @@
     "dev": "nodemon --watch src --ext ts --exec ts-node --files src/server.ts",
     "seed:admin": "ts-node --files scripts/seedAdmin.ts",
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck && node --test -r ts-node/register tests/authRole.test.ts tests/employeeService.test.ts tests/driverService.test.ts tests/resourceServices.test.ts tests/tripTracking.test.ts",
+    "test": "npm run typecheck && node -r ./tests/setupEnv.cjs --test --test-concurrency=1 -r ts-node/register tests/authRole.test.ts tests/employeeService.test.ts tests/driverService.test.ts tests/resourceServices.test.ts tests/tripTracking.test.ts",
     "test:trip-workflow": "npm run build && node --test tests/tripWorkflow.integration.test.cjs"
   },
   "keywords": [],

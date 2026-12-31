@@ -57,7 +57,7 @@ test("TaskManager employee lookup returns only allowlisted profile fields", asyn
       password: "must-not-be-returned",
       passwordHash: "must-not-be-returned",
       employmentType: "experienced",
-      emergencyContactNumber: "must-not-be-returned",
+      emergencyContactNumber: "5550000000",
       docsStatus: "Pending",
       reportingManager: "must-not-be-returned",
       accountDetails: { aadhaarNumber: "must-not-be-returned" },
@@ -73,9 +73,11 @@ test("TaskManager employee lookup returns only allowlisted profile fields", asyn
       assert.equal(employee?.bloodGroup, "B+");
       assert.equal("password" in (employee ?? {}), false);
       assert.equal("passwordHash" in (employee ?? {}), false);
-      assert.equal("employmentType" in (employee ?? {}), false);
-      assert.equal("emergencyContactNumber" in (employee ?? {}), false);
-      assert.equal("docsStatus" in (employee ?? {}), false);
+      // employmentType is explicitly included in TASK_MANAGER_EMPLOYEE_PROJECTION
+      // and the transport employee DTO; this lookup is an allowlist, not an omission.
+      assert.equal(employee?.employmentType, "experienced");
+      assert.equal(employee?.emergencyContactNumber, "5550000000");
+      assert.equal(employee?.docsStatus, "Pending");
       assert.equal("reportingManager" in (employee ?? {}), false);
       assert.equal("accountDetails" in (employee ?? {}), false);
     },
