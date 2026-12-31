@@ -29,7 +29,11 @@ export const TrackYourDriverPage = () => {
         <span className="text-sm font-semibold text-slate-700">{active.driver.name} · {active.cab.cabNumber}</span>
       </div>
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <TripTraceMap points={points} />
+        <TripTraceMap
+  points={points}
+  isActive={active.tripStatus === "IN_PROGRESS"}
+  isLive={active.tripStatus === "IN_PROGRESS"}
+/>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4"><div className="flex items-center gap-2 text-sm font-medium text-slate-700"><MapPin size={16} className="text-blue-700" />{latest?.latitude.toFixed(5)}, {latest?.longitude.toFixed(5)}<span className="text-slate-400">·</span><LocateFixed size={15} /> Updated {latest ? new Date(latest.recordedAt).toLocaleTimeString() : "just now"}</div><div className="flex flex-wrap gap-4 text-xs font-semibold text-slate-600"><span><i className="mr-1 inline-block h-3 w-3 rounded-full bg-green-600 align-middle" />Driver route</span><span><i className="mr-1 inline-block h-3 w-3 rounded-full bg-red-600 align-middle" />Employee QR scan</span></div></div>
       </div>
     </> : active ? <div className="rounded-2xl border border-blue-200 bg-white px-6 py-12 text-center shadow-sm"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-700"><LocateFixed size={22} /></span><h2 className="mt-4 text-lg font-bold text-slate-900">Waiting for your driver’s first location</h2><p className="mx-auto mt-1 max-w-md text-sm text-slate-600">The trip is active. The route will appear as soon as the driver’s device sends its first location.</p></div> : <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-700"><Car size={22} /></span><h2 className="mt-4 text-lg font-bold text-slate-900">No live trip right now</h2><p className="mx-auto mt-1 max-w-md text-sm text-slate-600">Your driver’s location will appear here after they start pickup or drop. The live route is hidden when they end the trip.</p></div>}
