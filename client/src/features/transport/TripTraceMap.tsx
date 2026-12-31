@@ -27,8 +27,13 @@ export const TripTraceMap = ({ points, journeyPath, isActive = false, isLive = f
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const fittedRef = useRef(false);
+  const followedPointRef = useRef<[number, number] | null>(null);
   const [mapReady, setMapReady] = useState(false);
-  const latestVehiclePointIndex = points.reduce((latest, point, index) => point.pointType === "QR_SCAN" ? latest : index, -1);
+  const latestVehiclePointIndex = points.reduce((latest, point, index) =>
+    point.pointType === "QR_SCAN" || !validCoordinate([point.longitude, point.latitude]) ? latest : index, -1);
+  const initialCenter: [number, number] = latestVehiclePointIndex >= 0
+    ? [points[latestVehiclePointIndex].longitude, points[latestVehiclePointIndex].latitude]
+    : [0, 0];
 
   const mapData = useMemo(() => {
     const suppliedSegments = journeyPath
@@ -85,7 +90,7 @@ export const TripTraceMap = ({ points, journeyPath, isActive = false, isLive = f
         sources: tileUrl ? { base: { type: "raster", tiles: [tileUrl], tileSize: 256, attribution } } : {},
         layers: tileUrl ? [{ id: "base", type: "raster", source: "base" }] : [],
       };
-      map = new maplibre.Map({ container: containerRef.current, style, center: [0, 0], zoom: 2, attributionControl: false });
+      map = new maplibre.Map({ container: containerRef.current, style, center: initialCenter, zoom: latestVehiclePointIndex >= 0 ? 15 : 2, attributionControl: false });
       map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
       map.addControl(new maplibre.AttributionControl({ compact: true }), "bottom-left");
       map.on("load", () => {
@@ -94,7 +99,7 @@ export const TripTraceMap = ({ points, journeyPath, isActive = false, isLive = f
         map.addLayer({ id: "journey-route-line", type: "line", source: "journey-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#16a34a", "line-width": 5, "line-opacity": 0.9 } });
         map.addSource("journey-markers", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         map.addLayer({ id: "journey-marker-circles", type: "circle", source: "journey-markers", paint: {
-          "circle-color": ["match", ["get", "kind"], "qr", "#dc2626", "start", "#16a34a", "end", "#7c3aed", "current", "#2563eb", "#15803d"],
+          "circle-color": ["match", ["get", "kind"], "qr", "#dc2626", "start", "#16a34a", "end", "#7c3aed", "current", "#16a34a", "#15803d"],
           "circle-radius": ["match", ["get", "kind"], "qr", 8, "start", 7, "end", 7, "current", 9, 4],
           "circle-stroke-color": "#ffffff", "circle-stroke-width": 2,
         } });
@@ -109,6 +114,7 @@ export const TripTraceMap = ({ points, journeyPath, isActive = false, isLive = f
         setMapReady(true);
       });
       mapRef.current = map;
+      followedPointRef.current = latestVehiclePointIndex >= 0 ? initialCenter : null;
     }).catch(() => undefined);
     return () => { cancelled = true; map?.remove(); mapRef.current = null; fittedRef.current = false; };
   }, []);
@@ -122,19 +128,24 @@ export const TripTraceMap = ({ points, journeyPath, isActive = false, isLive = f
       if (!routeSource || !markerSource) return;
       routeSource.setData(mapData.route);
       markerSource.setData(mapData.markers);
-      if (!fittedRef.current && mapData.path.length) {
+      if (isLive && latestVehiclePointIndex >= 0) {
+        const latestPoint: [number, number] = [points[latestVehiclePointIndex].longitude, points[latestVehiclePointIndex].latitude];
+        const previous = followedPointRef.current;
+        if (!previous || previous[0] !== latestPoint[0] || previous[1] !== latestPoint[1]) {
+          map.easeTo({ center: latestPoint, ...(previous ? {} : { zoom: 15 }), duration: 500 });
+          followedPointRef.current = latestPoint;
+        }
+      } else if (!fittedRef.current && mapData.path.length) {
         const longitudes = mapData.path.map(([longitude]) => longitude);
         const latitudes = mapData.path.map(([, latitude]) => latitude);
         const bounds: [[number, number], [number, number]] = [[Math.min(...longitudes), Math.min(...latitudes)], [Math.max(...longitudes), Math.max(...latitudes)]];
         map.fitBounds(bounds, { padding: 50, maxZoom: 16, duration: 0 });
         fittedRef.current = true;
-      } else if (isLive && mapData.path.length) {
-        map.easeTo({ center: mapData.path[mapData.path.length - 1], duration: 350 });
       }
     };
     if (map.isStyleLoaded()) update();
     else map.once("load", update);
-  }, [mapData, isLive, mapReady]);
+  }, [mapData, isLive, mapReady, latestVehiclePointIndex, points]);
 
   return <div className="relative h-[430px] w-full overflow-hidden rounded-sm bg-slate-100" ref={containerRef} aria-label="Trip route map with location trail and QR scan markers" />;
 };
