@@ -87,8 +87,8 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/TaylorGarry/Transport_Tracker
             org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha,scope=transport-tracker-valhalla
-          cache-to: type=gha,mode=max,scope=transport-tracker-valhalla
+          # cache-from: type=gha,scope=transport-tracker-valhalla
+          # cache-to: type=gha,mode=max,scope=transport-tracker-valhalla
 
   migration_state:
     name: Check initial migration approval state
